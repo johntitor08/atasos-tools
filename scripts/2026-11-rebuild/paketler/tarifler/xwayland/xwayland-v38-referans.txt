@@ -1,0 +1,37 @@
+# xwayland.pc (surum haric)
+prefix=/usr
+exec_prefix=${prefix}
+xwayland=/usr/bin/Xwayland
+have_glamor=true
+have_glamor_api=true
+have_eglstream=false
+have_initfd=true
+have_listenfd=true
+have_verbose=true
+have_terminate_delay=true
+have_no_touch_pointer_emulation=true
+have_force_xrandr_emulation=true
+have_geometry=true
+have_fullscreen=true
+have_host_grab=true
+have_decorate=false
+have_enable_ei_portal=false
+have_byteswappedclients=true
+have_hidpi=true
+Name: Xwayland
+Description: X Server for Wayland
+# NEEDED usr/bin/Xwayland
+libGL.so.1
+libXau.so.6
+libXdmcp.so.6
+libXfont2.so.2
+libc.so.6
+libdrm.so.2
+libepoxy.so.0
+libgbm.so.1
+libm.so.6
+libnettle.so.8
+libpixman-1.so.0
+libwayland-client.so.0
+libxcvt.so.0
+libxshmfence.so.1

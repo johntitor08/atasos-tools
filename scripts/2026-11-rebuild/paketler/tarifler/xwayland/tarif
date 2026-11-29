@@ -1,0 +1,50 @@
+# atasOS tarifi: xwayland (v38'de 24.1.6, ayri xwayland kaynagindan meson, /usr/lib64). Plasma Wayland oturumunda X
+# uygulamalarini calistirir (kullanici olarak; setuid degil). xorg-server ile ayni guvenlik duyurulari.
+# v38 ile ayni: sha1=libnettle (Xwayland nettle'a bagli), glamor, libei/libdecor/systemd-notify YOK. Derleme sonunda
+# xwayland.pc ozellikleri + NEEDED xwayland-v38-referans.txt ile karsilastirilir, surum disinda fark varsa DUR.
+# Xvfb bu kaynaktan DERLENMEZ (-Dxvfb=false): Xvfb xorg-server paketinin (libcrypto'lu, v38'deki gibi).
+name=xwayland
+version=24.1.15
+release=1
+description="Xwayland - guvenlik guncellemesi (24.1.6 -> 24.1.15)"
+depends=()
+source=(xwayland-24.1.15.tar.xz xwayland-v38-referans.txt)
+
+xwayland_ozet() {  # $1 = kok dizin; xwayland-v38-referans.txt bu islevle (LC_ALL=C) uretildi
+    local R=$1; local -x LC_ALL=C   # -x: sort/find da gorsun; siralama yerel ayardan bagimsiz (82 chroot LC_ALL=C)
+    echo "# xwayland.pc (surum haric)"; grep -vE '^(Version:|$)' "$R/usr/lib64/pkgconfig/xwayland.pc"
+    echo "# NEEDED usr/bin/Xwayland"; readelf -d "$R/usr/bin/Xwayland" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p' | sort
+}
+
+build() {
+    cd "$srcdir/xwayland-24.1.15"
+    export PKG_CONFIG_PATH=/usr/lib64/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig   # atasOS: pixman/libdrm/epoxy/gbm/libxcvt lib64'te
+    meson setup build --prefix=/usr --libdir=/usr/lib64 --sysconfdir=/etc --localstatedir=/var --buildtype=release \
+        -Dxvfb=false -Dglamor=true -Dglx=true -Dxwayland_ei=false -Dlibdecor=false -Dsystemd_notify=false \
+        -Dsecure-rpc=false -Dxselinux=false -Dxcsecurity=false -Dlibunwind=false -Dsha1=libnettle \
+        -Dxkb_output_dir=/var/lib/xkb -Ddocs=false -Ddevel-docs=false -Ddocs-pdf=false || exit 1
+    ninja -C build || exit 1
+    DESTDIR="$pkgdir" ninja -C build install || exit 1
+    rm -rf "$pkgdir/etc" "$pkgdir/var" "$pkgdir/run"
+    # Xserver.1 xorg-server paketinin (ayni yol): atspkg cakisma denetlemez, son kurulan ezer -> 'atspkg dogrula xorg-server'
+    # yanlis bozuk der, 'atspkg sil xwayland' xorg-server'in man sayfasini siler. Sahibi xorg-server, burada cikar.
+    rm -f "$pkgdir/usr/share/man/man1/Xserver.1"
+    # protocol.txt de ayni yol (hata iletilerindeki istek adlari); xorg-server'inki bunun ust kumesi (+DMX), xorg-server
+    # temel.list'te hep kurulu -> burada cikar
+    rm -f "$pkgdir/usr/lib64/xorg/protocol.txt"
+    rmdir "$pkgdir/usr/lib64/xorg" 2>/dev/null
+    for f in usr/share/man/man1/Xserver.1 usr/lib64/xorg/protocol.txt; do [ -e "$pkgdir/$f" ] && { echo "$f hala pakette"; exit 1; }; done
+
+    [ -x "$pkgdir/usr/bin/Xwayland" ] || { echo "Xwayland YOK"; exit 1; }
+    [ -e "$pkgdir/usr/bin/Xvfb" ] && { echo "Xvfb pakette (xorg-server'inkini ezerdi)"; exit 1; }
+    grep -qx 'Version: 24.1.15' "$pkgdir/usr/lib64/pkgconfig/xwayland.pc" || { echo "xwayland.pc surumu 24.1.15 degil"; exit 1; }
+    xwayland_ozet "$pkgdir" > "$srcdir/yeni-ozet.txt"
+    # 24.1.6 -> 24.1.15 arasinda upstream xwayland.pc'ye URL satiri ekledi (xorg-server'daki gibi); yalniz bu EKLEME kabul,
+    # baska her fark -> DUR
+    fark=$(diff "$srcdir/xwayland-v38-referans.txt" "$srcdir/yeni-ozet.txt" | grep '^[<>]' \
+           | grep -vxF -e '> URL: https://gitlab.freedesktop.org/xorg/xserver/')
+    if [ -n "$fark" ]; then diff -u "$srcdir/xwayland-v38-referans.txt" "$srcdir/yeni-ozet.txt"; echo "beklenmeyen fark:"; echo "$fark"; echo "yapilandirma v38'den farkli (yukaridaki fark)"; exit 1; fi
+    grep -qxF 'URL: https://gitlab.freedesktop.org/xorg/xserver/' "$srcdir/yeni-ozet.txt" && echo "bilinen upstream eklemesi: pc URL satiri"
+    echo "yapilandirma v38 ile ayni (xwayland.pc ozellikleri + NEEDED)"
+    echo "paket dosyalari:"; (cd "$pkgdir" && find . ! -type d | sort | sed 's/^/  /')
+}

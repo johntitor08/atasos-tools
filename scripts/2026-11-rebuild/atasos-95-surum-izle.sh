@@ -12,12 +12,19 @@ import json, re, sys, urllib.request
 DEPO = "https://archive.org/download/atasos-depo/atspkg.index"
 UA = {"User-Agent": "atasos-surum-izle/1.0"}
 
+_onbellek = {}
 def al(url, n=30):
+    if url in _onbellek:
+        return _onbellek[url]
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=n) as r:
-            return r.read().decode("utf-8", "replace")
+            _onbellek[url] = r.read().decode("utf-8", "replace")
+            return _onbellek[url]
     except Exception as e:
         return ""
+
+XLIB = "https://www.x.org/releases/individual/lib/"
+XSRV = "https://www.x.org/releases/individual/xserver/"
 
 def anahtar(v):
     return [int(x) if x.isdigit() else x for x in re.split(r"[.\-_p]", v) if x != ""]
@@ -89,6 +96,17 @@ KAYNAK = {
     "polkit":    (lambda: github("polkit-org/polkit", r"(\d+)"), None, ""),
     "harfbuzz":  (lambda: github("harfbuzz/harfbuzz", r"(\d+\.\d+\.\d+)"), None, "ABI kararli (.so.0)"),
     "openssh":   (lambda: liste("https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/", r"openssh-(\d+\.\d+p\d+)\.tar\.gz"), None, "PAM'siz"),
+    # 12. parti: X yigini (Xorg ROOT calisir: Xwrapper needs_root_rights=yes). Duyurular: https://www.x.org/wiki/Development/Security/
+    "libx11":    (lambda: liste(XLIB, r"libX11-(\d+\.\d+\.\d+)\.tar\.xz"), None, ""),
+    "libxrender":(lambda: liste(XLIB, r"libXrender-(\d+\.\d+\.\d+)\.tar\.xz"), None, ""),
+    "libxi":     (lambda: liste(XLIB, r"libXi-(\d+\.\d+\.\d+)\.tar\.xz"), None, ""),
+    "libxtst":   (lambda: liste(XLIB, r"libXtst-(\d+\.\d+\.\d+)\.tar\.xz"), None, ""),
+    "libxpm":    (lambda: liste(XLIB, r"libXpm-(\d+\.\d+\.\d+)\.tar\.xz"), None, ""),
+    "libfontenc":(lambda: liste(XLIB, r"libfontenc-(\d+\.\d+\.\d+)\.tar\.xz"), None, ""),
+    "libxfont2": (lambda: liste(XLIB, r"libXfont2-(\d+\.\d+\.\d+)\.tar\.xz"), None, ""),
+    "xorg-server": (lambda: liste(XSRV, r"xorg-server-(\d+\.\d+\.\d+)\.tar\.xz"), "21.1", "root calisir"),
+    "xwayland":  (lambda: liste(XSRV, r"xwayland-(\d+\.\d+\.\d+)\.tar\.xz"), "24.1", ""),
+    "ffmpeg":    (lambda: liste("https://ffmpeg.org/releases/", r"ffmpeg-(\d+\.\d+(?:\.\d+)?)\.tar\.xz"), "7.1", "ABI 61; Firefox videosu"),
 }
 # kanalda henuz olmayan ama izlenen temel paketler: v36/p5'teki surum (9-10. partide hepsi kanala girdi)
 TEMEL = {}
@@ -120,7 +138,9 @@ sayi = 0
 print(f"  {'KANAL PAKETI':24} {'bizde':12} {'en yeni':12} durum")
 # kanalda yayinlanmamis ama v37/v38 ISO'sunda kurulu gelen paketler (atasos-82 ile derlenip ISO'ya kondu)
 ISODA = {"nspr": "4.36", "nss": "3.108", "sqlite": "3.49.1", "libcups": "2.4.11",
-         "xdg-desktop-portal": "1.18.4", "xdg-desktop-portal-kde": "6.3.4"}
+         "xdg-desktop-portal": "1.18.4", "xdg-desktop-portal-kde": "6.3.4",
+         "libx11": "1.8.10", "libxrender": "0.9.11", "libxi": "1.8.2", "libxtst": "1.2.5", "libxpm": "3.5.17",
+         "libfontenc": "1.1.8", "libxfont2": "2.0.7", "xorg-server": "21.1.14", "xwayland": "24.1.6", "ffmpeg": "7.1"}
 for ad, (kaynak, seri, notu) in KAYNAK.items():
     bizde = en_yeni(dizin.get(ad, [])) or ISODA.get(ad, "-")
     if ad in ISODA and not dizin.get(ad): notu = (notu + " (ISO'da; kanalda yok)").strip()

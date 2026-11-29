@@ -1,0 +1,45 @@
+# atasOS tarifi: libxi (v36-v38'de 1.8.2; BLFS usulu: XORG_CONFIG, /usr/lib, .la dosyalari v38'deki gibi kalir).
+# 12. parti: X.Org guvenlik duyurulari (Ekim/Kasim 2026). SONAME degismez; ABI denetimi: eski kutuphanenin tum
+# disa acik sembolleri yenisinde olmali VE baglandigi kutuphaneler (NEEDED) ayni kalmali, yoksa DUR.
+name=libxi
+version=1.8.4
+release=1
+description="libXi (X Input uzantisi) - guvenlik guncellemesi (1.8.2 -> 1.8.4)"
+depends=()
+source=(libXi-1.8.4.tar.xz)
+
+abi_denetle() {
+    local LC_ALL=C
+    # $1=dizin $2=ad: eski sembollerin hepsi yenisinde var mi + NEEDED kumesi ayni mi
+    eski=$(readlink -f "$1/$2" 2>/dev/null); yeni=$(readlink -f "$pkgdir$1/$2")
+    [ -f "$yeni" ] || { echo "ABI: $pkgdir$1/$2 yok"; exit 1; }
+    [ -f "$eski" ] || { echo "ABI: sistemde eski $2 yok (beklenmedik)"; exit 1; }
+    eksik=$(comm -23 <(nm -D --defined-only "$eski" | awk '{print $3}' | sort -u) <(nm -D --defined-only "$yeni" | awk '{print $3}' | sort -u))
+    [ -z "$eksik" ] || { echo "ABI: yeni $2 su sembolleri vermiyor:"; echo "$eksik" | head; exit 1; }
+    ne=$(readelf -d "$eski" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p' | sort | tr '\n' ' ')
+    ny=$(readelf -d "$yeni" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p' | sort | tr '\n' ' ')
+    # NEEDED: yeni bagimlilik -> DUR. Dusen bagimlilik yalniz (1) eski kutuphane ondan HIC sembol kullanmiyorduysa (eski
+    # derlemenin .la/pkg-config fazla baglamasi; or. libXau, libxcb) ve (2) yeni kutuphane onu hala dolayli yukluyorsa olur.
+    eklenen=$(comm -13 <(printf '%s\n' $ne | sort) <(printf '%s\n' $ny | sort))
+    dusen=$(comm -23 <(printf '%s\n' $ne | sort) <(printf '%s\n' $ny | sort))
+    [ -z "$eklenen" ] || { echo "NEEDED: yeni bagimlilik: $eklenen (eski [$ne] yeni [$ny])"; exit 1; }
+    for k in $dusen; do
+        kp=$(readlink -f "/usr/lib/$k" 2>/dev/null); [ -f "$kp" ] || kp=$(readlink -f "/usr/lib64/$k" 2>/dev/null)
+        [ -f "$kp" ] || { echo "NEEDED: dusen $k sistemde bulunamadi"; exit 1; }
+        ortak=$(comm -12 <(nm -D --undefined-only "$eski" | awk '{print $2}' | sed 's/@.*//' | sort -u) \
+                         <(nm -D --defined-only "$kp" | awk '{print $3}' | sed 's/@.*//' | sort -u))
+        [ -z "$ortak" ] || { echo "NEEDED: $k dustu ama eski $2 ondan sembol kullaniyordu:"; echo "$ortak" | head; exit 1; }
+        LD_LIBRARY_PATH="$pkgdir$1" ldd "$yeni" | grep -q "^[[:space:]]*$k " || { echo "NEEDED: $k artik dolayli da yuklenmiyor"; exit 1; }
+        echo "NEEDED: $k dogrudan baglanmiyor (eski $2 ondan 0 sembol kullaniyordu; hala dolayli yukleniyor)"
+    done
+    echo "ABI: $2 eski surumun tum sembollerini veriyor; NEEDED: $ny"
+}
+
+build() {
+    ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static 
+    make -j"$(nproc)"
+    make DESTDIR="$pkgdir" install
+    rm -rf "$pkgdir/etc" "$pkgdir/var"
+    abi_denetle /usr/lib libXi.so.6
+    grep -q '^Version: 1.8.4$' "$pkgdir/usr/lib/pkgconfig/xi.pc" || { echo "xi.pc surumu 1.8.4 degil"; exit 1; }
+}

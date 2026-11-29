@@ -1,0 +1,62 @@
+# atasOS tarifi: xorg-server (v36-v38'de 21.1.14, BLFS usulu meson, /usr/lib64). atasOS'un X11 oturumunun sunucusu;
+# /etc/X11/Xwrapper.config 'needs_root_rights=yes' -> Xorg.wrap (setuid) ile ROOT calisir: sunucu aciklari yetki yukseltmesi.
+# Secenekler v38'deki xorg-server.h / xorg-server.pc / NEEDED / modul + SDK listesinden cikarildi; derleme sonunda
+# xorg-server-v38-referans.txt ile (ayni xorg_ozet isleviyle uretildi) satir satir karsilastirilir, surum disinda fark varsa DUR.
+# /etc/X11 (Xwrapper.config, xorg.conf.d) ve /var/lib/xkb pakete GIRMEZ (v38'de /var/lib/xkb yok; Xorg /tmp'ye duser).
+# Xnest + Xvfb ayni kaynaktan (v38'de vardi). lib64/xorg/modules altindaki vesa_drv/libinput_drv baglantilari atasOS'un;
+# bu paket onlara dokunmaz. Xorg.wrap izni v38'deki gibi 4555 (tar paketleri 0:0, izin burada acikca verilir).
+name=xorg-server
+version=21.1.26
+release=1
+description="X.Org X sunucusu - guvenlik guncellemesi (21.1.14 -> 21.1.26)"
+depends=()
+source=(xorg-server-21.1.26.tar.xz xorg-server-v38-referans.txt)
+
+xorg_ozet() {  # $1 = kok dizin (v38 ya da $pkgdir); xorg-server-v38-referans.txt bu islevle (LC_ALL=C) uretildi
+    local R=$1; local -x LC_ALL=C   # -x: sort/find da gorsun; siralama yerel ayardan bagimsiz (82 chroot LC_ALL=C)
+    # libinput-properties.h xf86-input-libinput surucusunun (v38'de /usr/include/xorg'da, xorg-server kaynaginda YOK) -> haric
+    echo "# tanimlar (xorg-server.h; surum haric)"; grep '^#define' "$R/usr/include/xorg/xorg-server.h" | grep -v XORG_VERSION_CURRENT
+    echo "# xorg-server.pc (surum haric)"; grep -vE '^(Version:|$)' "$R/usr/lib64/pkgconfig/xorg-server.pc"
+    for b in usr/libexec/Xorg usr/bin/Xvfb usr/bin/Xnest; do echo "# NEEDED $b"; readelf -d "$R/$b" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p' | sort; done
+    echo "# moduller (baglantilar haric)"; (cd "$R/usr/lib64/xorg/modules" && find . -name '*.so' ! -type l | sort)
+    echo "# SDK basliklari"; (cd "$R/usr/include/xorg" && find . -type f ! -name libinput-properties.h | sort)
+}
+
+build() {
+    cd "$srcdir/xorg-server-21.1.26"
+    export PKG_CONFIG_PATH=/usr/lib64/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig   # atasOS: pixman/libdrm/epoxy/gbm/libxcvt lib64'te
+    # v38 ile ayni: sha1=libcrypto (Xorg/Xvfb/Xnest libcrypto'ya bagli), logind+udev+dbus, glamor, suid sarmalayici,
+    # libtirpc/selinux/xcsecurity/libunwind YOK, Xephyr YOK, xkb ciktisi /var/lib/xkb (BLFS)
+    meson setup build --prefix=/usr --libdir=/usr/lib64 --sysconfdir=/etc --localstatedir=/var --buildtype=release \
+        -Dxorg=true -Dxnest=true -Dxvfb=true -Dxephyr=false -Dxwin=false -Dxquartz=false \
+        -Dglamor=true -Dglx=true -Dsuid_wrapper=true -Dsystemd_logind=true -Dudev=true -Dudev_kms=true -Dhal=false \
+        -Dsecure-rpc=false -Dxselinux=false -Dxcsecurity=false -Dlibunwind=false -Dsha1=libcrypto \
+        -Dxkb_output_dir=/var/lib/xkb -Dlog_dir=/var/log -Ddocs=false -Ddevel-docs=false -Ddocs-pdf=false || exit 1
+    ninja -C build || exit 1
+    DESTDIR="$pkgdir" ninja -C build install || exit 1
+    rm -rf "$pkgdir/etc" "$pkgdir/var" "$pkgdir/run"
+    [ -e "$pkgdir/usr/bin/X" ] || ln -s Xorg "$pkgdir/usr/bin/X"
+    chmod 4555 "$pkgdir/usr/libexec/Xorg.wrap"
+
+    # v38'deki programlar/dosyalar yeni pakette olmali
+    for f in usr/bin/X usr/bin/Xorg usr/bin/Xvfb usr/bin/Xnest usr/bin/gtf usr/libexec/Xorg usr/libexec/Xorg.wrap \
+             usr/share/X11/xorg.conf.d/10-quirks.conf usr/share/aclocal/xorg-server.m4 usr/lib64/xorg/protocol.txt \
+             usr/share/man/man1/Xorg.1 usr/share/man/man1/Xorg.wrap.1 usr/share/man/man5/Xwrapper.config.5 usr/share/man/man5/xorg.conf.5; do
+        [ -e "$pkgdir/$f" ] || { echo "$f YOK"; exit 1; }
+    done
+    [ -u "$pkgdir/usr/libexec/Xorg.wrap" ] || { echo "Xorg.wrap setuid degil"; exit 1; }
+    for f in "$pkgdir"/usr/lib64/xorg/modules/drivers/vesa_drv.so "$pkgdir"/usr/lib64/xorg/modules/input/libinput_drv.so; do
+        [ -e "$f" ] || [ -L "$f" ] && { echo "${f#$pkgdir} pakette (atasOS baglantisini ezerdi)"; exit 1; }
+    done
+    grep -q '^#define XORG_VERSION_CURRENT 12101026$' "$pkgdir/usr/include/xorg/xorg-server.h" || { echo "surum 21.1.26 degil"; exit 1; }
+    grep -qx 'Version: 21.1.26' "$pkgdir/usr/lib64/pkgconfig/xorg-server.pc" || { echo "xorg-server.pc surumu 21.1.26 degil"; exit 1; }
+    # yapilandirma v38 ile birebir mi (eklentiler, ABI, baglanilan kutuphaneler, moduller, SDK)
+    xorg_ozet "$pkgdir" > "$srcdir/yeni-ozet.txt"
+    # 21.1.14 -> 21.1.26 arasinda upstream'in EKLEDIGI, bilinen 2 satir (yalniz ekleme olarak kabul; baska her fark -> DUR):
+    #   xorg-server.pc'ye URL satiri; glamor/meson.build artik glamor.h'yi SDK'ya kuruyor (surucular icin, yalniz baslik)
+    fark=$(diff "$srcdir/xorg-server-v38-referans.txt" "$srcdir/yeni-ozet.txt" | grep '^[<>]' \
+           | grep -vxF -e '> URL: https://gitlab.freedesktop.org/xorg/xserver/' -e '> ./glamor.h')
+    if [ -n "$fark" ]; then diff -u "$srcdir/xorg-server-v38-referans.txt" "$srcdir/yeni-ozet.txt"; echo "beklenmeyen fark:"; echo "$fark"; echo "yapilandirma v38'den farkli (yukaridaki fark)"; exit 1; fi
+    grep -qxF './glamor.h' "$srcdir/yeni-ozet.txt" && echo "bilinen upstream eklemesi: glamor.h (SDK), pc URL satiri"
+    echo "yapilandirma v38 ile ayni (tanimlar, pc/ABI, NEEDED, $(grep -c '^\./' "$srcdir/yeni-ozet.txt") modul+baslik)"
+}

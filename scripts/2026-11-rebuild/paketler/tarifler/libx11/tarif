@@ -1,0 +1,60 @@
+# atasOS tarifi: libx11 (v36-v38'de 1.8.10; BLFS usulu: XORG_CONFIG, /usr/lib, .la dosyalari v38'deki gibi kalir).
+# 12. parti: X.Org guvenlik duyurulari (Ekim/Kasim 2026). SONAME degismez; ABI denetimi: eski kutuphanenin tum
+# disa acik sembolleri yenisinde olmali VE baglandigi kutuphaneler (NEEDED) ayni kalmali, yoksa DUR.
+name=libx11
+version=1.8.14
+release=1
+description="libX11 (Xlib) - guvenlik guncellemesi (1.8.10 -> 1.8.14)"
+depends=()
+source=(libX11-1.8.14.tar.xz)
+
+abi_denetle() {
+    local LC_ALL=C
+    # $1=dizin $2=ad: eski sembollerin hepsi yenisinde var mi + NEEDED kumesi ayni mi
+    eski=$(readlink -f "$1/$2" 2>/dev/null); yeni=$(readlink -f "$pkgdir$1/$2")
+    [ -f "$yeni" ] || { echo "ABI: $pkgdir$1/$2 yok"; exit 1; }
+    [ -f "$eski" ] || { echo "ABI: sistemde eski $2 yok (beklenmedik)"; exit 1; }
+    eksik=$(comm -23 <(nm -D --defined-only "$eski" | awk '{print $3}' | sort -u) <(nm -D --defined-only "$yeni" | awk '{print $3}' | sort -u))
+    # 1.8.10'da YANLISLIKLA disa acilan 3 ic XIM islevi 1.8.11'de gizlendi (ChangeLog: "ximcp: hide internal functions ...
+    # they don't need to be exported by libX11"). Yalniz bu 3 ad eksik olabilir, o da sistemde HICBIR ELF onlari
+    # kullanmiyorsa (sembol adi .dynstr'de gecer -> ikili grep ust kume; libX11'in kendisi haric). Baska eksik -> DUR.
+    if [ "$2" = libX11.so.6 ]; then
+        kullanan=$(grep -rlsF --exclude='libX11.so*' -e _XimFabricateSerial -e _XimIsFabricatedSerial -e _XimUnfabricateSerial \
+                   /usr/lib /usr/lib64 /usr/bin /usr/sbin /usr/libexec /opt 2>/dev/null | head -5)
+        [ -z "$kullanan" ] || { echo "ABI: kaldirilan ic XIM islevlerini kullanan var: $kullanan"; exit 1; }
+        eksik=$(grep -vxE '_XimFabricateSerial|_XimIsFabricatedSerial|_XimUnfabricateSerial' <<< "$eksik" || true)
+        echo "ABI: 1.8.10'un yanlislikla disa actigi 3 ic XIM islevi kaldirildi; sistemde kullanan yok (taranan: /usr/lib /usr/lib64 /usr/bin /usr/sbin /usr/libexec /opt)"
+    fi
+    [ -z "$eksik" ] || { echo "ABI: yeni $2 su sembolleri vermiyor:"; echo "$eksik" | head; exit 1; }
+    ne=$(readelf -d "$eski" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p' | sort | tr '\n' ' ')
+    ny=$(readelf -d "$yeni" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p' | sort | tr '\n' ' ')
+    # NEEDED: yeni bagimlilik -> DUR. Dusen bagimlilik yalniz (1) eski kutuphane ondan HIC sembol kullanmiyorduysa (eski
+    # derlemenin .la/pkg-config fazla baglamasi; or. libXau, libxcb) ve (2) yeni kutuphane onu hala dolayli yukluyorsa olur.
+    eklenen=$(comm -13 <(printf '%s\n' $ne | sort) <(printf '%s\n' $ny | sort))
+    dusen=$(comm -23 <(printf '%s\n' $ne | sort) <(printf '%s\n' $ny | sort))
+    [ -z "$eklenen" ] || { echo "NEEDED: yeni bagimlilik: $eklenen (eski [$ne] yeni [$ny])"; exit 1; }
+    for k in $dusen; do
+        kp=$(readlink -f "/usr/lib/$k" 2>/dev/null); [ -f "$kp" ] || kp=$(readlink -f "/usr/lib64/$k" 2>/dev/null)
+        [ -f "$kp" ] || { echo "NEEDED: dusen $k sistemde bulunamadi"; exit 1; }
+        ortak=$(comm -12 <(nm -D --undefined-only "$eski" | awk '{print $2}' | sed 's/@.*//' | sort -u) \
+                         <(nm -D --defined-only "$kp" | awk '{print $3}' | sed 's/@.*//' | sort -u))
+        [ -z "$ortak" ] || { echo "NEEDED: $k dustu ama eski $2 ondan sembol kullaniyordu:"; echo "$ortak" | head; exit 1; }
+        LD_LIBRARY_PATH="$pkgdir$1" ldd "$yeni" | grep -q "^[[:space:]]*$k " || { echo "NEEDED: $k artik dolayli da yuklenmiyor"; exit 1; }
+        echo "NEEDED: $k dogrudan baglanmiyor (eski $2 ondan 0 sembol kullaniyordu; hala dolayli yukleniyor)"
+    done
+    echo "ABI: $2 eski surumun tum sembollerini veriyor; NEEDED: $ny"
+}
+
+build() {
+    ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static 
+    make -j"$(nproc)"
+    make DESTDIR="$pkgdir" install
+    rm -rf "$pkgdir/etc" "$pkgdir/var"
+    abi_denetle /usr/lib libX11.so.6
+    abi_denetle /usr/lib libX11-xcb.so.1
+    grep -q '^Version: 1.8.14$' "$pkgdir/usr/lib/pkgconfig/x11.pc" || { echo "x11.pc surumu 1.8.14 degil"; exit 1; }
+    for f in usr/share/X11/XErrorDB usr/share/X11/Xcms.txt usr/share/X11/locale/locale.dir usr/share/X11/locale/compose.dir usr/share/X11/locale/en_US.UTF-8/XLC_LOCALE usr/share/X11/locale/en_US.UTF-8/Compose usr/include/X11/Xlib.h; do
+        [ -s "$pkgdir/$f" ] || { echo "$f YOK"; exit 1; }
+    done
+    echo "yerel ayar verisi: $(find "$pkgdir/usr/share/X11/locale" -type f | wc -l) dosya"
+}

@@ -31,3 +31,12 @@ polkit
 harfbuzz
 polkit-kde-agent
 openssh
+libx11
+libxrender
+libxi
+libxtst
+libxpm
+libfontenc
+libxfont2
+xorg-server
+xwayland

@@ -1,0 +1,280 @@
+# tanimlar (xorg-server.h; surum haric)
+#define _XORG_SERVER_H_
+#define BIGREQS 1
+#define COMPILEDDEFAULTFONTPATH "/usr/share/fonts/X11/misc,/usr/share/fonts/X11/TTF,/usr/share/fonts/X11/OTF,/usr/share/fonts/X11/Type1,/usr/share/fonts/X11/100dpi,/usr/share/fonts/X11/75dpi"
+#define COMPOSITE 1
+#define DPMSExtension 1
+#define DRI3 1
+#define GLXEXT 1
+#define HASXDMAUTH 1
+#define HAS_SHM 1
+#define HAVE_REALLOCARRAY 1
+#define HAVE_STRCASECMP 1
+#define HAVE_STRCASESTR 1
+#define HAVE_STRLCAT 1
+#define HAVE_STRLCPY 1
+#define HAVE_STRNCASECMP 1
+#define HAVE_STRNDUP 1
+#define IPv6 1
+#define MITSHM 1
+#define PANORAMIX 1
+#define PRESENT 1
+#define RANDR 1
+#define RENDER 1
+#define RES 1
+#define SCREENSAVER 1
+#define SHAPE 1
+#define TCPCONN 1
+#define UNIXCONN 1
+#define XCMISC 1
+#define XDMCP 1
+#define XF86VIDMODE 1
+#define XFreeXDGA 1
+#define XINERAMA 1
+#define XINPUT 1
+#define XKB_DFLT_RULES "evdev"
+#define XF86DRI 1
+#define DRI2 1
+#define XORGSERVER 1
+#define XvExtension 1
+#define XvMCExtension 1
+#define XSYNC 1
+#define XTEST 1
+#define XV 1
+#define XVENDORNAME "The X.Org Foundation"
+#define __VENDORDWEBSUPPORT__ "http://wiki.x.org"
+#define XCONFIGFILE "xorg.conf"
+#define __XSERVERNAME__ "Xorg"
+#define WITH_VGAHW 1
+#define XFree86LOADER
+#define XSERVER_LIBPCIACCESS 1
+#define XACE 1
+#define XSERVER_PLATFORM_BUS 1
+#define _XSERVER64 1
+#define HAVE_XSHMFENCE 1
+#define XTRANS_SEND_FDS 1
+#define FONT_PATH_ELEMENT_NAME_CONST    1
+#define X_BYTE_ORDER X_LITTLE_ENDIAN
+# xorg-server.pc (surum haric)
+prefix=/usr
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib64
+includedir=${prefix}/include
+datarootdir=${prefix}/share
+moduledir=${exec_prefix}/lib64/xorg/modules
+sdkdir=${prefix}/include/xorg
+sysconfigdir=${datarootdir}/X11/xorg.conf.d
+abi_ansic=0.4
+abi_videodrv=25.2
+abi_xinput=24.4
+abi_extension=10.0
+Name: xorg-server
+Description: Modular X.Org X Server
+Requires.private: pixman-1 >= 0.27.2
+Cflags: -I${sdkdir} -fvisibility=hidden
+Libs: -L${libdir} 
+# NEEDED usr/libexec/Xorg
+libXau.so.6
+libXdmcp.so.6
+libXfont2.so.2
+libc.so.6
+libcrypto.so.3
+libdbus-1.so.3
+libdrm.so.2
+libm.so.6
+libpciaccess.so.0
+libpixman-1.so.0
+libsystemd.so.0
+libudev.so.1
+libxcvt.so.0
+libxshmfence.so.1
+# NEEDED usr/bin/Xvfb
+libGL.so.1
+libXau.so.6
+libXdmcp.so.6
+libXfont2.so.2
+libc.so.6
+libcrypto.so.3
+libm.so.6
+libpixman-1.so.0
+libsystemd.so.0
+# NEEDED usr/bin/Xnest
+libX11.so.6
+libXau.so.6
+libXdmcp.so.6
+libXext.so.6
+libXfont2.so.2
+libc.so.6
+libcrypto.so.3
+libm.so.6
+libpixman-1.so.0
+libsystemd.so.0
+# moduller (baglantilar haric)
+./drivers/modesetting_drv.so
+./extensions/libglx.so
+./input/inputtest_drv.so
+./libexa.so
+./libfbdevhw.so
+./libglamoregl.so
+./libint10.so
+./libshadow.so
+./libshadowfb.so
+./libvgahw.so
+./libwfb.so
+# SDK basliklari
+./XIstubs.h
+./Xprintf.h
+./callback.h
+./client.h
+./closestr.h
+./closure.h
+./colormap.h
+./colormapst.h
+./compiler.h
+./compositeext.h
+./cursor.h
+./cursorstr.h
+./damage.h
+./damagestr.h
+./dbestruct.h
+./dgaproc.h
+./displaymode.h
+./dix.h
+./dixaccess.h
+./dixevents.h
+./dixfont.h
+./dixfontstr.h
+./dixgrabs.h
+./dixstruct.h
+./dri.h
+./dri2.h
+./dri3.h
+./dristruct.h
+./edid.h
+./events.h
+./exa.h
+./exevents.h
+./extension.h
+./extinit.h
+./extnsionst.h
+./fb.h
+./fbdevhw.h
+./fboverlay.h
+./fbpict.h
+./fbrop.h
+./fourcc.h
+./gc.h
+./gcstruct.h
+./geext.h
+./geint.h
+./globals.h
+./glx_extinit.h
+./glxvndabi.h
+./glyphstr.h
+./hotplug.h
+./i2c_def.h
+./input.h
+./inputstr.h
+./list.h
+./mi.h
+./micmap.h
+./micoord.h
+./migc.h
+./miline.h
+./mioverlay.h
+./mipict.h
+./mipointer.h
+./mipointrst.h
+./misc.h
+./miscstruct.h
+./mistruct.h
+./misync.h
+./misyncfd.h
+./misyncshm.h
+./misyncstr.h
+./mizerarc.h
+./nonsdk_extinit.h
+./opaque.h
+./optionstr.h
+./os.h
+./panoramiX.h
+./panoramiXsrv.h
+./picture.h
+./picturestr.h
+./pixmap.h
+./pixmapstr.h
+./present.h
+./presentext.h
+./privates.h
+./property.h
+./propertyst.h
+./ptrveloc.h
+./randrstr.h
+./region.h
+./regionstr.h
+./registry.h
+./resource.h
+./rgb.h
+./rrtransform.h
+./sarea.h
+./screenint.h
+./scrnintstr.h
+./selection.h
+./servermd.h
+./shadow.h
+./shadowfb.h
+./shmint.h
+./syncsdk.h
+./validate.h
+./vbe.h
+./vbeModes.h
+./vgaHW.h
+./vndserver.h
+./wfbrename.h
+./window.h
+./windowstr.h
+./xaarop.h
+./xace.h
+./xacestr.h
+./xf86-input-inputtest-protocol.h
+./xf86.h
+./xf86Crtc.h
+./xf86Cursor.h
+./xf86DDC.h
+./xf86MatchDrivers.h
+./xf86Modes.h
+./xf86Module.h
+./xf86Opt.h
+./xf86Optionstr.h
+./xf86Optrec.h
+./xf86Parser.h
+./xf86Pci.h
+./xf86PciInfo.h
+./xf86Priv.h
+./xf86Privstr.h
+./xf86RandR12.h
+./xf86VGAarbiter.h
+./xf86Xinput.h
+./xf86_OSlib.h
+./xf86_OSproc.h
+./xf86cmap.h
+./xf86fbman.h
+./xf86i2c.h
+./xf86int10.h
+./xf86platformBus.h
+./xf86sbusBus.h
+./xf86str.h
+./xf86xv.h
+./xf86xvmc.h
+./xf86xvpriv.h
+./xisb.h
+./xkbfile.h
+./xkbrules.h
+./xkbsrv.h
+./xkbstr.h
+./xorg-server.h
+./xorgVersion.h
+./xserver-properties.h
+./xserver_poll.h
+./xvdix.h
+./xvmcext.h

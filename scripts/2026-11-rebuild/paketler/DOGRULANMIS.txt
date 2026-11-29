@@ -5,7 +5,7 @@
 c5a521e6c63625fecf9e64563ace247b7a89944cb6c737118927588b55c866f0  atasos-guncelle  # atasOS'un kendi dosyasi (Claude yazdi; 1.12: Firefox adimi)
 9c573c46d545decd60e746d95e438ab4f283f383418b05ff5a0f40bf79ee28ce  atasos-guncelle.desktop  # atasOS'un kendi dosyasi (Claude yazdi)
 fb886a01118f23e98a36f57dbcefb1b9d4ebec891bf07d8890cfec65f232559d  org.atasos.guncelle.policy  # atasOS'un kendi dosyasi (Claude yazdi)
-00cba5d727c0a6cbd95f8b9d0414cfc236b52a48b756d50bab6bf3f8720d50b5  temel.list  # atasOS'un kendi dosyasi (Claude yazdi; 1.1: expat, zlib; 1.2: fastfetch; 1.3: atasos-masaustu; 1.4: libxml2, libpng, libarchive; 1.5: libxslt, libtasn1, gnutls, glib; 1.7: xz, dbus, nspr, sqlite, nss, libcups; 1.8: python, git, libjpeg-turbo, freetype; 1.9: linux; 1.10: pipewire, polkit); 1.11: harfbuzz, polkit-kde-agent; 1.12: openssh
+593b61e6becb28bdfcf58ff64325eced0fe8f8fbc4c13ff37110359941e8bcfa  temel.list  # atasOS'un kendi dosyasi (Claude yazdi; 1.1: expat, zlib; 1.2: fastfetch; 1.3: atasos-masaustu; 1.4: libxml2, libpng, libarchive; 1.5: libxslt, libtasn1, gnutls, glib; 1.7: xz, dbus, nspr, sqlite, nss, libcups; 1.8: python, git, libjpeg-turbo, freetype; 1.9: linux; 1.10: pipewire, polkit); 1.11: harfbuzz, polkit-kde-agent; 1.12: openssh; 1.13: libx11 libxrender libxi libxtst libxpm libfontenc libxfont2 xorg-server xwayland
 c624ba2998fc65df1163a49641ff3f9ab73138b11641d92c86bee0fb01b1bc7f  expat-2.10.0.tar.xz  # imza: Sebastian Pipping 3176EF7DB2367F1FCA4F306B1F9B0E909AF37285
 d7a0654783a4da529d1bb793b7ad9c3318020af77667bcae35f95d0e42a792f3  zlib-1.3.2.tar.xz  # imza: Mark Adler 5ED46A6721D365587791E2AA783FCD8E58BCAFBA
 # 2026-11-18 (v37 masaustu/portal): kaynaklar atasOS'ta (p4) indirilmisti; asagidaki bagimsiz kaynaklarla dogrulandi.
@@ -75,3 +75,15 @@ bb92f0122ce453fc10834cc264911082c8d5bef79bcb37df2f35b9b2c2ab5c38  atasos-firefox
 02a946b33e24fdc043cb19a05ea42629d914208fdd502cc7d2a915590724e40d  atasos-firefox-guncelle.desktop  # atasOS'un kendi dosyasi (v38 ISO'dan birebir)
 fc29ef28c86ea491f1fde1106b57e41f95837621cee17925ed96f48cdceadf0d  org.atasos.firefox-guncelle.policy  # atasOS'un kendi dosyasi (v38 ISO'dan birebir)
 9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b  openssh-10.6p2.tar.gz  # imza: Damien Miller 7168B983815A5EEF59A4ADFD2A3F414E736060BA (openssh.com/portable.html + Arch validpgpkeys ayni; Arch sha256 de ayni)
+# 2026-11-28 (12. parti: X sunucusu + X istemci kutuphaneleri guvenlik)
+c8609f9cdafde14de7ec7cb406dac9507add1d536df8d3c3e3d3d9c1cd864066  xorg-server-21.1.26.tar.xz  # imza: Olivier Fourdan 67DC86F2... (Arch validpgpkeys ayni; sha256 xorg-announce duyurusuyla ayni)
+7311b4bcda22cfc19cb99680eb1c35cfc1ea885981310639f0429fe2948c122e  xwayland-24.1.15.tar.xz  # imza: Olivier Fourdan 67DC86F2... (Arch validpgpkeys ayni; sha256 xorg-announce duyurusuyla ayni)
+cef1f4ad9cd69f439bb1ac484bdc8f9d7f8e70215b92d8ca86b96e31513e5f9c  libXfont2-2.0.10.tar.xz  # imza: Peter Hutterer 3C2C43D9... (Arch validpgpkeys ayni; sha256 xorg-announce duyurusuyla ayni)
+daa186a49e3cc2b6fc585ca09971351e6f010f618abc6a164eda82e42e4aa4d6  libfontenc-1.1.10.tar.xz  # imza: Peter Hutterer 3C2C43D9... (Arch validpgpkeys ayni; sha256 xorg-announce duyurusuyla ayni)
+bbc78c46217174655c2b32b138ad119f3ac15f50808b4d0b3a2677a4b1afc950  libX11-1.8.14.tar.xz  # imza: Alan Coopersmith 3AB28523... (Arch validpgpkeys ayni; sha256 xorg-announce duyurusuyla ayni)
+ddd6057b89a91903bc2f884d55c8467440906945e482c36547260dff28661afc  libXi-1.8.4.tar.xz  # imza: Alan Coopersmith 3AB28523... (Arch validpgpkeys ayni; sha256 xorg-announce duyurusuyla ayni)
+3fe88c609df6782e1e7af2e4de36b2563d70cd70ff7dcb1cda561ad64912bb64  libXrender-0.9.13.tar.xz  # imza: Alan Coopersmith 3AB28523... (Arch validpgpkeys ayni; sha256 xorg-announce duyurusuyla ayni)
+f94f0b37c07d80d877f3eda2c2405cc7e62aa9842f6310354aa349e3d66a4fe5  libXtst-1.2.6.tar.xz  # imza: Alan Coopersmith 3AB28523... (Arch validpgpkeys ayni; sha256 xorg-announce duyurusuyla ayni)
+c064ead03e4dde78afdeb121fe0b644d25c550444cf903fbdc537f1a78f3ef74  libXpm-3.5.20.tar.xz  # imza: Alan Coopersmith 3AB28523... (Arch validpgpkeys ayni; sha256 xorg-announce duyurusuyla ayni)
+7e90ace68027df6a67f335f772202393c7c8c2917f113fc221c6d0fb0bcd53b2  xorg-server-v38-referans.txt  # atasOS'un kendi dosyasi (Claude; v38 ISO'sundan uretilen yapilandirma ozeti, tarif bununla karsilastirir)
+708a74f27bb843a49b0c2966acae66e9ee79069398f269a8ba624f1a78ad0b04  xwayland-v38-referans.txt  # atasOS'un kendi dosyasi (Claude; v38 ISO'sundan uretilen yapilandirma ozeti, tarif bununla karsilastirir)

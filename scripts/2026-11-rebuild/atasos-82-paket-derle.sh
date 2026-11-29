@@ -20,7 +20,7 @@ KN=/veri/atasos-iso/kanal
 LOG=$P/derleme-$(date +%Y%m%d-%H%M).log
 PAKETLER=("$@"); [ ${#PAKETLER[@]} -gt 0 ] || PAKETLER=(openssl curl sudo)
 # bagimlilik sirasi: her paket derlenir derlenmez gecici katmana kurulur, sonrakiler ona karsi derlenir (nss -> nspr+sqlite)
-SIRA=(openssl curl sudo expat zlib xz dbus libxml2 libxslt libpng libarchive libtasn1 gnutls glib nspr sqlite nss libcups python git libjpeg-turbo freetype harfbuzz pipewire polkit polkit-kde-agent openssh linux atasos-xdg-open xdg-desktop-portal xdg-desktop-portal-kde fastfetch atasos-masaustu atasos-guncelleme)
+SIRA=(openssl curl sudo expat zlib xz dbus libxml2 libxslt libpng libarchive libtasn1 gnutls glib nspr sqlite nss libcups python git libjpeg-turbo freetype harfbuzz libx11 libxrender libxi libxtst libxpm libfontenc libxfont2 xorg-server xwayland pipewire polkit polkit-kde-agent openssh linux atasos-xdg-open xdg-desktop-portal xdg-desktop-portal-kde fastfetch atasos-masaustu atasos-guncelleme)
 S2=(); for s in "${SIRA[@]}"; do for p in "${PAKETLER[@]}"; do [ "$p" = "$s" ] && S2+=("$p"); done; done
 for p in "${PAKETLER[@]}"; do [[ " ${SIRA[*]} " == *" $p "* ]] || S2+=("$p"); done
 PAKETLER=("${S2[@]}")
@@ -130,7 +130,7 @@ echo "########## 3/4  PAKET DENETIMI ##########"
 H=0
 for p in "${PAKETLER[@]}"; do
     F=${DOSYA[$p]}; L=$(tar -tvf "$F")
-    yasak=$(tar -tf "$F" | sed 's|^\./||' | grep -E '^(etc/sudoers|etc/sudo\.conf|etc/sudo_logsrvd\.conf|etc/ssl/openssl\.cnf|etc/passwd|etc/shadow|etc/group)$|^(etc/sudoers\.d|etc/ssl/certs|etc/dbus-1|etc/ssh|var/lib/sshd|tmp|mnt|root|home|var/lib/sudo|var/lib/dbus|run)(/|$)' || true)
+    yasak=$(tar -tf "$F" | sed 's|^\./||' | grep -E '^(etc/sudoers|etc/sudo\.conf|etc/sudo_logsrvd\.conf|etc/ssl/openssl\.cnf|etc/passwd|etc/shadow|etc/group)$|^(etc/sudoers\.d|etc/ssl/certs|etc/dbus-1|etc/ssh|var/lib/sshd|etc/X11|var/lib/xkb|tmp|mnt|root|home|var/lib/sudo|var/lib/dbus|run)(/|$)' || true)
     [ -z "$yasak" ] && echo "  $p: yasak yol yok" || { echo "  $p: YASAK YOL <<<"; echo "$yasak" | sed 's/^/      /'; H=1; }
     X=$(mktemp -d /run/atasos-paket.XXXX); tar -xf "$F" -C "$X"
     rp=$(find "$X" -type f \( -name '*.so*' -o -perm -u+x \) -exec sh -c 'readelf -d "$1" 2>/dev/null | grep -E "R(UN)?PATH" | grep -c -E "/mnt/tarifler|/tmp|work/" >/dev/null && echo "$1"' _ {} \; | sed "s|$X/||")
@@ -140,6 +140,11 @@ for p in "${PAKETLER[@]}"; do
         sudo) grep -qE '^-rws..x..x .* (\./)?usr/bin/sudo$' <<< "$L" && echo "  sudo: setuid root" || { echo "  sudo: setuid YOK <<<"; H=1; } ;;
         openssh) grep -qE '^-rws--x--x .* (\./)?usr/libexec/ssh-keysign$' <<< "$L" && echo "  openssh: ssh-keysign setuid root (4711)" || { echo "  openssh: ssh-keysign izni beklenmedik <<<"; H=1; }
                  grep -qE " (\./)?etc/" <<< "$L" && { echo "  openssh: /etc pakette (ssh ayarlari ezilirdi) <<<"; H=1; } || echo "  openssh: /etc pakette yok (ssh ayarlari korunur)" ;;
+        # Xorg.wrap: v38'deki gibi setuid root 4555 (Xwrapper.config needs_root_rights=yes); lib64 vesa/libinput baglantilari atasOS'un
+        xorg-server) grep -qE '^-r-sr-xr-x .* (\./)?usr/libexec/Xorg.wrap$' <<< "$L" && echo "  xorg-server: Xorg.wrap setuid root (4555)" || { echo "  xorg-server: Xorg.wrap izni beklenmedik <<<"; grep Xorg.wrap <<< "$L" | sed 's/^/      /'; H=1; }
+                 grep -qE " (\./)?etc/" <<< "$L" && { echo "  xorg-server: /etc pakette (Xwrapper.config/xorg.conf.d ezilirdi) <<<"; H=1; } || echo "  xorg-server: /etc pakette yok (atasOS X ayarlari korunur)"
+                 grep -qE " (\./)?usr/lib64/xorg/modules/(drivers/vesa_drv|input/libinput_drv)\.so" <<< "$L" && { echo "  xorg-server: vesa/libinput baglantisi pakette <<<"; H=1; } || echo "  xorg-server: lib64 vesa/libinput baglantilarina dokunmuyor" ;;
+        xwayland) grep -qE " (\./)?usr/bin/Xvfb$" <<< "$L" && { echo "  xwayland: Xvfb pakette (xorg-server'inkini ezerdi) <<<"; H=1; } || echo "  xwayland: Xvfb pakette yok" ;;
         openssl) for y in usr/lib/libcrypto.so.3 usr/lib64/libcrypto.so.3 usr/lib/libssl.so.3 usr/lib64/libssl.so.3 usr/bin/openssl; do
                      grep -qE " (\./)?$y$" <<< "$L" || { echo "  openssl: $y YOK <<<"; H=1; }; done; echo "  openssl: lib + lib64 kopyalari var" ;;
         # launch-helper pakette setuid'siz 0700; root:messagebus 4110'u kurulum kancasi verir (tar sahipleri 0:0 paketler)
@@ -155,6 +160,22 @@ for p in "${PAKETLER[@]}"; do
                tar -xOf "$F" .INSTALL 2>/dev/null | grep -q 'grub-mkconfig' && echo "  linux: $KR, kanca (depmod + grub-mkconfig) var" || { echo "  linux: kanca YOK <<<"; H=1; } ;;
     esac
 done
+# Paketler arasi ortak dosya (12. parti: xwayland Xserver.1/protocol.txt'yi xorg-server'la paylasiyordu). atspkg cakisma
+# denetlemez: son kurulan ezer, 'atspkg dogrula' digerini bozuk sanar, 'atspkg sil' digerinin dosyasini siler -> DUR.
+# Karsilastirilan: bu calismadaki paketler + paketler/'deki DIGER her paketin en yeni surumu.
+{ for p in "${PAKETLER[@]}"; do tar -tf "${DOSYA[$p]}" | sed "s|^\./||; /\/\$/d; /^\.PKGINFO\$/d; /^\.INSTALL\$/d; /^\.\{0,1\}\$/d; s|\$|	$p|"; done
+  for ad in $(ls $P/paketler/*.atspkg.tar.zst 2>/dev/null | sed 's|.*/||; s|\.atspkg\.tar\.zst$||; s|-[^-]*-[^-]*$||' | sort -u); do
+      [[ " ${PAKETLER[*]} " == *" $ad "* ]] && continue
+      E=$(ls $P/paketler/$ad-[0-9]*.atspkg.tar.zst 2>/dev/null | sort -V | tail -1); [ -n "$E" ] || continue
+      tar -tf "$E" | sed "s|^\./||; /\/\$/d; /^\.PKGINFO\$/d; /^\.INSTALL\$/d; /^\.\{0,1\}\$/d; s|\$|	$ad|"
+  done; } | LC_ALL=C sort -u | awk -F'\t' '{n[$1]++; s[$1]=s[$1]" "$2} END{for(k in n) if(n[k]>1) print k":"s[k]}' > /run/atasos-ortak.txt
+oy=""; oe=""   # bu calismadaki bir paketi iceren -> DUR; yalniz onceden yayinlanmis paketler arasi -> uyari (ayri duzeltilir)
+while IFS= read -r s; do b=0; for p in "${PAKETLER[@]}"; do [[ " ${s#*:} " == *" $p "* ]] && b=1; done
+    [ $b -eq 1 ] && oy+="$s"$'\n' || oe+="$s"$'\n'; done < /run/atasos-ortak.txt
+[ -n "$oy" ] && { echo "  ORTAK DOSYA (iki paket ayni yolu kuruyor) <<<"; printf '%s' "$oy" | sed 's/^/      /' | head -20; H=1; } \
+             || echo "  bu calismanin paketlerinde ortak dosya yok"
+[ -n "$oe" ] && { echo "  uyari: onceki paketler arasi ortak dosya (bu calismayi durdurmaz):"; printf '%s' "$oe" | sed 's/^/      /' | head -10; }
+rm -f /run/atasos-ortak.txt
 [ $H -eq 0 ] || { echo "  DURDU: paket denetimi basarisiz."; exit 1; }
 
 echo
@@ -267,6 +288,14 @@ print("ok")' 2>&1); echo "  Qt6Gui/pango/pangoft2/GTK3 yeni harfbuzz ile yukleni
                  c=$(cr modprobe -c 2>/dev/null | grep -c '^install nouveau /usr/lib/atasos/nouveau-yukle'); echo "  modprobe yapilandirmasi: install nouveau kurali $c"; [ "$c" = 1 ] || H=1
                  c=$(cr sh -c 'T=$(mktemp -d); m(){ mkdir -p $T/$1/bus/pci/devices/x; echo $2 > $T/$1/bus/pci/devices/x/vendor; echo $3 > $T/$1/bus/pci/devices/x/class; }; m h 0x10de 0x030200; m v 0x10de 0x030000; for s in h v; do ATASOS_SYSFS=$T/$s ATASOS_DENEME=1 /usr/lib/atasos/nouveau-yukle; done | tr "\n" " "; rm -rf $T'); echo "  nouveau karari (hibrit 3D denetleyici / VGA NVIDIA): $c"; [ "$c" = "atla yukle " ] || H=1
                  grep -q 'GRUB atlandi' /veri/atasos-paket/tarifler/linux/kurulum.log && echo "  kanca: derleme katmaninda GRUB'a dokunmadi" || { echo "  kanca GRUB'a dokunmus olabilir <<<"; H=1; } ;;
+        xorg-server) v=$(cr /usr/libexec/Xorg -version 2>&1 | grep -o 'X.Org X Server [0-9.]*'); echo "  Xorg: $v"; [ "$v" = "X.Org X Server 1.21.1.26" ] || H=1
+                 c=$(cr stat -c '%a %U' /usr/libexec/Xorg.wrap); echo "  Xorg.wrap (kurulum sonrasi): $c"; [ "$c" = "4555 root" ] || H=1
+                 c=$(grep -h needs_root_rights $K/etc/X11/Xwrapper.config 2>/dev/null); echo "  /etc/X11/Xwrapper.config korunuyor: ${c:-YOK}" ;;
+        xwayland) v=$(cr Xwayland -version 2>&1 | grep -m1 -i 'version'); echo "  Xwayland: $v"; grep -q '24\.1\.15' <<< "$v" || H=1 ;;
+        libx11|libxi|libxrender|libxtst|libxpm|libfontenc|libxfont2)
+                 case $p in libx11) pc=x11;; libxi) pc=xi;; libxrender) pc=xrender;; libxtst) pc=xtst;; libxpm) pc=xpm;; libfontenc) pc=fontenc;; libxfont2) pc=xfont2;; esac
+                 v=$(cr pkg-config --modversion $pc 2>&1); b=$(bash -c '. "$1"; echo "$version"' _ $P/tarifler/$p/tarif)
+                 echo "  $p: $v (beklenen $b)"; [ "$v" = "$b" ] || H=1 ;;
         nspr)    v=$(cr nspr-config --version 2>&1); echo "  nspr: $v"; case "$v" in 4.41|4.41.0) ;; *) H=1;; esac ;;
         sqlite)  v=$(cr sqlite3 --version 2>&1 | cut -d' ' -f1); echo "  sqlite3: $v"; [ "$v" = 3.54.1 ] || H=1
                  c=$(cr sqlite3 :memory: "create virtual table t using fts5(x); insert into t values('atasos'); select x from t where t match 'atasos';" 2>&1)
@@ -310,7 +339,7 @@ print("ok")' 2>&1); echo "  Qt6Gui/pango/pangoft2/GTK3 yeni harfbuzz ile yukleni
                  grep -q 'atasos-firefox-guncelle --en-yeni' $K/usr/bin/atasos-guncelleme-denetle && grep -q '/usr/bin/atasos-firefox-guncelle; rc' $K/usr/bin/atasos-guncelle \
                      && echo "  bildirim + Sistemi Guncelle Firefox'u da denetliyor" || { echo "  Firefox adimi eksik <<<"; H=1; }
                  c=$(cr /usr/bin/atasos-firefox-guncelle --en-yeni 2>&1); echo "  Firefox (kurulu en-yeni): ${c:-/opt/firefox yok ya da Mozillaya ulasilamadi (bilgi)}"
-                 for t in xz dbus nspr sqlite nss libcups python git libjpeg-turbo freetype linux pipewire polkit harfbuzz polkit-kde-agent openssh; do grep -qx "$t" $K/usr/share/atasos-guncelleme/temel.list || { echo "  temel.list: $t YOK <<<"; H=1; }; done
+                 for t in xz dbus nspr sqlite nss libcups python git libjpeg-turbo freetype linux pipewire polkit harfbuzz polkit-kde-agent openssh libx11 libxrender libxi libxtst libxpm libfontenc libxfont2 xorg-server xwayland; do grep -qx "$t" $K/usr/share/atasos-guncelleme/temel.list || { echo "  temel.list: $t YOK <<<"; H=1; }; done
                  [ "$(grep -nx nspr $K/usr/share/atasos-guncelleme/temel.list | cut -d: -f1)" -lt "$(grep -nx nss $K/usr/share/atasos-guncelleme/temel.list | cut -d: -f1)" ] \
                      && echo "  temel.list: 6. parti var (nspr/sqlite nss'ten once)" || { echo "  temel.list: sira yanlis <<<"; H=1; } ;;
         fastfetch) v=$(cr fastfetch --version 2>&1 | head -1); echo "  fastfetch: $v"; grep -q "2\.71\.0" <<< "$v" || H=1
@@ -319,7 +348,62 @@ print("ok")' 2>&1); echo "  Qt6Gui/pango/pangoft2/GTK3 yeni harfbuzz ile yukleni
                      [ -e $K$f ] && echo "  portal-kde: $f var" || { echo "  portal-kde: $f YOK <<<"; H=1; }; done ;;
     esac
 done
-ek=$(cr sh -c 'for b in /usr/bin/openssl /usr/bin/curl /usr/bin/sudo /usr/lib/sudo/sudoers.so /usr/lib/libcurl.so.4 /usr/bin/xmlwf /usr/lib/libexpat.so.1 /usr/lib/libz.so.1 /usr/lib/libnspr4.so /usr/lib/libnss3.so /usr/lib/libsoftokn3.so /usr/bin/certutil /usr/bin/sqlite3 /usr/lib/libsqlite3.so.0 /usr/lib/libcups.so.2 /usr/libexec/xdg-desktop-portal /usr/libexec/xdg-document-portal /usr/libexec/xdg-permission-store /usr/libexec/xdg-desktop-portal-kde /usr/bin/fastfetch /usr/bin/xmllint /usr/lib/libxml2.so.2 /usr/lib/libpng16.so.16 /usr/bin/pngfix /usr/lib/libarchive.so.13 /usr/bin/bsdtar /usr/bin/xsltproc /usr/lib/libxslt.so.1 /usr/lib/libgnutls.so.30 /usr/bin/gnutls-cli /usr/lib64/libglib-2.0.so.0 /usr/lib64/libgio-2.0.so.0 /usr/bin/gsettings /usr/bin/plasmashell /usr/bin/xz /usr/lib/liblzma.so.5 /usr/bin/kmod /usr/lib/systemd/systemd /usr/bin/dbus-daemon /usr/lib/libdbus-1.so.3 /usr/libexec/dbus-daemon-launch-helper /usr/bin/NetworkManager /usr/bin/python3.13 /usr/lib/libpython3.13.so.1.0 /usr/bin/git /usr/libexec/git-core/git-remote-https /usr/lib/libjpeg.so.62 /usr/lib/libturbojpeg.so.0 /usr/lib/libfreetype.so.6 /usr/bin/fc-list /usr/lib/libharfbuzz.so.0 /usr/lib/python3.13/site-packages/libxsltmod.so /usr/lib/python3.13/site-packages/yaml/_yaml.cpython-313-x86_64-linux-gnu.so /usr/bin/pipewire /usr/lib64/libpipewire-0.3.so.0 /usr/lib/polkit-1/polkitd /usr/bin/pkexec /usr/lib64/libpolkit-gobject-1.so.0 /usr/lib64/libharfbuzz.so.0 /usr/lib64/libharfbuzz-subset.so.0 /usr/lib/libQt6Gui.so.6 /usr/lib64/libpango-1.0.so.0 /usr/lib64/libgtk-3.so.0 /usr/libexec/polkit-kde-authentication-agent-1 /usr/bin/ssh /usr/sbin/sshd /usr/libexec/sshd-session /usr/libexec/sshd-auth /usr/bin/ssh-keygen; do [ -e $b ] && ldd $b; done 2>/dev/null | grep "not found" | sort -u')
+# X yigini (12. parti): yeni Xvfb'yi gercekten ac, yeni kutuphanelerle istemci calistir. Herhangi bir X paketi derlendiyse calisir.
+if [[ " ${PAKETLER[*]} " =~ \ (xorg-server|xwayland|libx11|libxi|libxrender|libxtst|libxpm|libfontenc|libxfont2)\  ]]; then
+    cat > $K/tmp/x-deneme.sh <<'XSH'
+export DISPLAY=:93 LC_ALL=C
+Xvfb :93 -screen 0 1024x768x24 -nolisten tcp -noreset > /tmp/xvfb.log 2>&1 & s=$!
+for i in $(seq 50); do [ -S /tmp/.X11-unix/X93 ] && break; sleep 0.2; done
+[ -S /tmp/.X11-unix/X93 ] || { echo "Xvfb ACILMADI"; tail -n 5 /tmp/xvfb.log; kill $s 2>/dev/null; exit 1; }
+echo "xvfb: acildi"
+echo "uzanti: $(xdpyinfo | grep -cE '^ +(RENDER|XInputExtension|XTEST|RECORD|RANDR|Composite|MIT-SHM|XKEYBOARD)$')"
+echo "xinput: $(xinput list 2>&1 | grep -c 'Virtual core')"
+setxkbmap -layout tr 2>&1 | head -2; echo "xkb: $(setxkbmap -query | sed -n 's/^layout: *//p')"
+# PCF: kcmmouse imlec PCF'leri gecici yazi tipi dizinine -> mkfontdir (libfontenc) -> sunucuda ac (libXfont2 PCF ayristirici)
+d=$(mktemp -d); f=""
+# mkfontdir dosyaya 'cursor' adini verir = yerlesik yazi tipiyle ayni ad -> fonts.dir'i benzersiz adla yeniden yaz ki
+# yukleme YALNIZ PCF ayristirilarak basarabilsin
+if ls /usr/share/kcmmouse/*.pcf.gz >/dev/null 2>&1; then
+    cp /usr/share/kcmmouse/*.pcf.gz $d/ && mkfontdir $d && echo "mkfontdir: $(head -1 $d/fonts.dir) yazi tipi"
+    printf '1\n%s atasos-pcf-deneme\n' "$(ls $d | grep -m1 '\.pcf\.gz$')" > $d/fonts.dir
+    chmod -R a+rX $d && xset +fp $d && xset fp rehash && f=atasos-pcf-deneme
+fi
+python3 - "$f" <<'PY'
+import ctypes, sys
+V = ctypes.c_void_p; I = ctypes.c_int; P = ctypes.POINTER(ctypes.c_int); r = ctypes.byref
+X = ctypes.CDLL("libX11.so.6"); X.XOpenDisplay.restype = V; X.XOpenDisplay.argtypes = [ctypes.c_char_p]
+d = X.XOpenDisplay(None)
+if not d: print("XOpenDisplay-YOK"); sys.exit(0)
+X.XLoadQueryFont.restype = V; X.XLoadQueryFont.argtypes = [V, ctypes.c_char_p]
+o = ["fixed" if X.XLoadQueryFont(d, b"fixed") else "fixed-YOK"]
+o.append(("pcf" if X.XLoadQueryFont(d, sys.argv[1].encode()) else "pcf-YOK") if sys.argv[1] else "pcf-dosyasi-yok")
+a, b, c, e = I(), I(), I(), I()
+R = ctypes.CDLL("libXrender.so.1"); R.XRenderQueryExtension.argtypes = [V, P, P]
+o.append("render" if R.XRenderQueryExtension(d, r(a), r(b)) else "render-YOK")
+T = ctypes.CDLL("libXtst.so.6"); T.XTestQueryExtension.argtypes = [V, P, P, P, P]
+o.append("xtest" if T.XTestQueryExtension(d, r(a), r(b), r(c), r(e)) else "xtest-YOK")
+Xi = ctypes.CDLL("libXi.so.6"); Xi.XIQueryVersion.argtypes = [V, P, P]; a.value, b.value = 2, 2
+o.append("xi2" if Xi.XIQueryVersion(d, r(a), r(b)) == 0 else "xi2-YOK")
+o.append("xpm%d" % ctypes.CDLL("libXpm.so.4").XpmLibraryVersion())
+print("istemci: " + " ".join(o))
+PY
+# Xnest (xorg-server paketinden): Xvfb icinde ic ice X sunucusu, ona istemci baglan
+Xnest :94 -display :93 -nolisten tcp > /tmp/xnest.log 2>&1 & n=$!
+for i in $(seq 50); do [ -S /tmp/.X11-unix/X94 ] && break; sleep 0.2; done
+echo "xnest: $(xdpyinfo -display :94 2>/dev/null | grep -c '^vendor string:.*X.Org')"
+kill $n $s 2>/dev/null; wait 2>/dev/null; rm -rf $d
+XSH
+    c=$(cr timeout 120 sh /tmp/x-deneme.sh 2>&1); echo "$c" | sed 's/^/  X: /'
+    # xinput 4 = 2 ana aygit (Virtual core pointer/keyboard) + 2 XTEST yan aygiti; xpm30411 = XpmIncludeVersion (3.4k bicimi, sabit)
+    for k in "xvfb: acildi" "uzanti: 8" "xinput: 4" "xkb: tr" "istemci: fixed pcf render xtest xi2 xpm30411" "xnest: 1"; do
+        grep -qx "$k" <<< "$c" || { echo "  X yigini: '$k' bekleniyordu <<<"; H=1; }; done
+    # Xwayland gercek calisma: KWin sanal (ekransiz) Wayland oturumu + Xwayland, icinde xdpyinfo (bilgi; asil deneme VM'de)
+    if [[ " ${PAKETLER[*]} " == *" xwayland "* ]]; then
+        c=$(cr sh -c 'export XDG_RUNTIME_DIR=$(mktemp -d) LC_ALL=C; chmod 700 $XDG_RUNTIME_DIR; timeout 60 dbus-run-session -- kwin_wayland --virtual --xwayland --exit-with-session "sh -c \"xdpyinfo | grep -m1 vendor.string\"" 2>/dev/null | grep -m1 "vendor string"' 2>&1)
+        echo "  Xwayland (kwin_wayland --virtual icinde xdpyinfo): ${c:-yanit yok (bilgi; asil deneme VMde)}"
+    fi
+fi
+ek=$(cr sh -c 'for b in /usr/bin/openssl /usr/bin/curl /usr/bin/sudo /usr/lib/sudo/sudoers.so /usr/lib/libcurl.so.4 /usr/bin/xmlwf /usr/lib/libexpat.so.1 /usr/lib/libz.so.1 /usr/lib/libnspr4.so /usr/lib/libnss3.so /usr/lib/libsoftokn3.so /usr/bin/certutil /usr/bin/sqlite3 /usr/lib/libsqlite3.so.0 /usr/lib/libcups.so.2 /usr/libexec/xdg-desktop-portal /usr/libexec/xdg-document-portal /usr/libexec/xdg-permission-store /usr/libexec/xdg-desktop-portal-kde /usr/bin/fastfetch /usr/bin/xmllint /usr/lib/libxml2.so.2 /usr/lib/libpng16.so.16 /usr/bin/pngfix /usr/lib/libarchive.so.13 /usr/bin/bsdtar /usr/bin/xsltproc /usr/lib/libxslt.so.1 /usr/lib/libgnutls.so.30 /usr/bin/gnutls-cli /usr/lib64/libglib-2.0.so.0 /usr/lib64/libgio-2.0.so.0 /usr/bin/gsettings /usr/bin/plasmashell /usr/bin/xz /usr/lib/liblzma.so.5 /usr/bin/kmod /usr/lib/systemd/systemd /usr/bin/dbus-daemon /usr/lib/libdbus-1.so.3 /usr/libexec/dbus-daemon-launch-helper /usr/bin/NetworkManager /usr/bin/python3.13 /usr/lib/libpython3.13.so.1.0 /usr/bin/git /usr/libexec/git-core/git-remote-https /usr/lib/libjpeg.so.62 /usr/lib/libturbojpeg.so.0 /usr/lib/libfreetype.so.6 /usr/bin/fc-list /usr/lib/libharfbuzz.so.0 /usr/lib/python3.13/site-packages/libxsltmod.so /usr/lib/python3.13/site-packages/yaml/_yaml.cpython-313-x86_64-linux-gnu.so /usr/bin/pipewire /usr/lib64/libpipewire-0.3.so.0 /usr/lib/polkit-1/polkitd /usr/bin/pkexec /usr/lib64/libpolkit-gobject-1.so.0 /usr/lib64/libharfbuzz.so.0 /usr/lib64/libharfbuzz-subset.so.0 /usr/lib/libQt6Gui.so.6 /usr/lib64/libpango-1.0.so.0 /usr/lib64/libgtk-3.so.0 /usr/libexec/polkit-kde-authentication-agent-1 /usr/bin/ssh /usr/sbin/sshd /usr/libexec/sshd-session /usr/libexec/sshd-auth /usr/bin/ssh-keygen /usr/libexec/Xorg /usr/bin/Xvfb /usr/bin/Xnest /usr/bin/Xwayland /usr/lib64/xorg/modules/libglamoregl.so /usr/lib64/xorg/modules/drivers/modesetting_drv.so /usr/lib64/xorg/modules/extensions/libglx.so /usr/lib/libX11.so.6 /usr/lib/libXi.so.6 /usr/lib/libXrender.so.1 /usr/lib/libXtst.so.6 /usr/lib/libXpm.so.4 /usr/bin/sxpm /usr/lib/libfontenc.so.1 /usr/lib/libXfont2.so.2 /usr/bin/kwin_x11 /usr/bin/kwin_wayland; do [ -e $b ] && ldd $b; done 2>/dev/null | grep "not found" | sort -u')
 [ -z "$ek" ] && echo "  eksik kutuphane yok" || { echo "  EKSIK KUTUPHANE <<<"; echo "$ek" | sed 's/^/    /'; H=1; }
 cr atspkg listele 2>&1 | sed 's/^/  kurulu: /'
 [ $H -eq 0 ] || { echo "  DURDU: duman testi basarisiz; paketler yayinlanmamali."; exit 1; }
