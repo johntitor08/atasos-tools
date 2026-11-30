@@ -5,6 +5,8 @@
 #   p4'e yeni cekirdek paketi kurulunca (Sistemi Guncelle) bunu bir kez calistirmak yeter.
 #   Dokunulan tek sey: /etc/grub.d/45_atasos_kurulu (+ update-grub). Eskisi /root/45_atasos_kurulu.yedek-* olarak
 #   grub.d DISINA yedeklenir (grub.d icindeki yedekler de menuye girer). p4'e yalniz okumak icin bakilir.
+#   atasOS icinden eklenmis gecici atas8 deneme girdisi (/etc/grub.d/45_atasos_atas8; atas8 artik linux 6.18.65-2
+#   paketinde) varsa o da /root/45_atasos_atas8.yedek-* olarak grub.d DISINA tasinir -> menude cift atas8 olmaz.
 # Kullanim (Konsole'da): sudo bash ~/atasos-96-p4-cekirdek-grub.sh
 set -uo pipefail
 export LC_ALL=C
@@ -26,6 +28,12 @@ for k in "${CEK[@]}"; do
 done
 SURUM=$(sed -n 's/^VERSION="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$B/etc/os-release" 2>/dev/null | head -1)
 cp -a $G /root/45_atasos_kurulu.yedek-$(date +%Y%m%d-%H%M)
+G8=/etc/grub.d/45_atasos_atas8
+if [ -f $G8 ]; then
+    if grep -q 'vmlinuz-6.18.65-atas8 ' $G8 && [ -f "$B/boot/vmlinuz-6.18.65-atas8" ]; then
+        mv -f $G8 /root/45_atasos_atas8.yedek-$(date +%Y%m%d-%H%M) && echo "  gecici atas8 deneme girdisi grub.d disina tasindi (/root/45_atasos_atas8.yedek-*)"
+    else echo "  UYARI: $G8 beklenen atas8 girdisi degil ya da p4'te atas8 yok; DOKUNULMADI"; fi
+fi
 {
     echo '#!/bin/sh'
     echo 'exec tail -n +3 $0'

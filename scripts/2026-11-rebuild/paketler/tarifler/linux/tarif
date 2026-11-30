@@ -1,4 +1,12 @@
-# atasOS tarifi: Linux cekirdegi 6.18.64-atas7 (6.18 LTS). Eski cekirdek 6.16.1-atas6 DESTEK DISI (EOL).
+# atasOS tarifi: Linux cekirdegi 6.18.65-atas9 (6.18 LTS). Eski cekirdek 6.16.1-atas6 DESTEK DISI (EOL).
+# - 6.18.65-2 (atas8): atas7 yapilandirmasi + Cloudflare WARP icin TUN, WIREGUARD, NF_TABLES (+ INET/IPV4/IPV6/NETDEV/ARP)
+#   ve nft_ct/nat/masq/reject/fib/... modulleri (=m). atasOS icinde (p4) elle derlenip denenen atas8'in yapilandirmasi
+#   (config-6.18.65-atas8) resmi pakete alindi; atas7'den baska farki yok. Yukseltmede atas7 dosyalari silinir (atspkg),
+#   atas6 yedek kalir.
+# - 6.18.65-3 (atas9): atas8 + CONFIG_IPV6_MULTIPLE_TABLES=y. WARP baglanirken 'ip -6 rule ... fwmark' kuruyor; atas8'de
+#   IPv6 politika yonlendirmesi kapali oldugundan baglanti hep 'IPv6 fwmark rule install' hatasiyla dustu ve always-on WARP'in
+#   nftables guvenlik duvari (atas8'de nftables VAR) tum trafigi kesti -> internet yok. atas7'de nftables yoktu, duvar kurulamiyordu.
+#   Yeni ad (atas9): secenek cekirdek ici IPv6 yapilarini degistirir; atas8 modulleriyle karistirilmasin.
 # - yapilandirma: config-6.18.64-atas7 = atas6'nin yapilandirmasi + 'make olddefconfig' (6.18). Secenek secenek
 #   karsilastirildi: atas6'da acik olan her sey acik (yalniz 6.18'de adi degisen/kalkan dahili simgeler yok),
 #   y<->m farki YOK. Legacy iptables 6.17+'da NETFILTER_XTABLES_LEGACY arkasinda -> acildi (atas6 ile esit).
@@ -10,25 +18,25 @@
 #   Yukseltmede onceki 6.18.64 dosyalari silinir (atspkg); atas6 yine yedek olarak kalir.
 name=linux
 version=6.18.65
-release=1
-description="Linux cekirdegi 6.18 LTS (atas7) - 6.16 destek disi; eski cekirdek yedek olarak kalir"
+release=3
+description="Linux cekirdegi 6.18 LTS (atas9: + TUN/WireGuard/nftables/IPv6 politika yonlendirmesi, Cloudflare WARP icin)"
 depends=()
 # atasos-nouveau.conf + nouveau-yukle: nouveau yalniz VGA sinifi NVIDIA kartta yuklenir. p4 (Huawei, MX250 = 3D
 # denetleyici, Optimus) gercek donanim denemesinde nouveau acilista cokup (gp102_acr_wpr_patch, fb 0 MiB) aygit
 # kilidini tuttu -> yeniden baslatma sonsuza dek takildi. Kural modprobe.d'de: eski cekirdek (atas6) icin de gecerli.
-source=(linux-6.18.64.tar.xz patch-6.18.64-65.xz config-6.18.64-atas7 atasos-nouveau.conf nouveau-yukle)
+source=(linux-6.18.64.tar.xz patch-6.18.64-65.xz config-6.18.65-atas9 atasos-nouveau.conf nouveau-yukle)
 
 build() {
-    KR=6.18.65-atas7
+    KR=6.18.65-atas9
     cd "$srcdir/linux-6.18.64" || exit 1
     xz -dc "$srcdir/patch-6.18.64-65.xz" | patch -p1 -s || { echo "artimli yama uygulanamadi"; exit 1; }
     grep -q '^SUBLEVEL = 65$' Makefile || { echo "yama sonrasi SUBLEVEL 65 degil"; exit 1; }
-    cp "$srcdir/config-6.18.64-atas7" .config
+    cp "$srcdir/config-6.18.65-atas9" .config
     make olddefconfig > /dev/null
     # olddefconfig secenekleri SESSIZCE degistirebilir: verilen yapilandirmayla birebir ayni olmali.
     # Haric: derleyici yoklamalari (yapilandirma Kubuntu gcc'siyle, derleme atasOS gcc'siyle uretiliyor; ikisi de 15.2)
     ARAC='^CONFIG_(CC_VERSION_TEXT|CC_IS_|CC_HAS_|CC_CAN_|GCC_|AS_|LD_|TOOLCHAIN_|RUSTC_|RUST_|PAHOLE_|CLANG_|LLD_)'
-    diff <(grep '^CONFIG_' "$srcdir/config-6.18.64-atas7" | grep -vE "$ARAC" | sort) <(grep '^CONFIG_' .config | grep -vE "$ARAC" | sort) \
+    diff <(grep '^CONFIG_' "$srcdir/config-6.18.65-atas9" | grep -vE "$ARAC" | sort) <(grep '^CONFIG_' .config | grep -vE "$ARAC" | sort) \
         || { echo "olddefconfig yapilandirmayi degistirdi (yukaridaki fark); derleme durduruldu"; exit 1; }
     echo "derleyici: $(grep '^CONFIG_CC_VERSION_TEXT' .config)"
     for o in PCI BLK_DEV_NVME NVME_CORE EXT4_FS DEVTMPFS DEVTMPFS_MOUNT EFI_STUB DRM DRM_SIMPLEDRM DRM_FBDEV_EMULATION \
@@ -36,6 +44,11 @@ build() {
              USB_XHCI_HCD USB_STORAGE IKCONFIG_PROC; do
         grep -q "^CONFIG_$o=y" .config || { echo "acilis icin sart $o =y degil"; exit 1; }
     done
+    # atas8: WARP'in istedigi moduller (TUN, WireGuard, nftables) =m olmali
+    for o in TUN WIREGUARD NF_TABLES NFT_CT NFT_NAT NFT_MASQ NFT_REJECT NFT_REJECT_INET NFT_FIB_INET NFT_COMPAT; do
+        grep -q "^CONFIG_$o=m" .config || { echo "WARP icin $o =m degil"; exit 1; }
+    done
+    for o in NF_TABLES_INET NF_TABLES_IPV4 NF_TABLES_IPV6 IP_MULTIPLE_TABLES IPV6_MULTIPLE_TABLES FIB_RULES; do grep -q "^CONFIG_$o=y" .config || { echo "$o =y degil"; exit 1; }; done
     ! grep -q '^CONFIG_FRAMEBUFFER_CONSOLE_DEFERRED_TAKEOVER=y' .config || { echo "DEFERRED_TAKEOVER acik (atasOS'ta ekran kor kalir)"; exit 1; }
     make -j"$(nproc)"
     [ "$(make -s kernelrelease)" = "$KR" ] || { echo "kernelrelease $KR degil"; exit 1; }
@@ -49,7 +62,7 @@ build() {
     depmod -b "$pkgdir/usr" "$KR" || { echo "depmod basarisiz"; exit 1; }
     n=$(find "$pkgdir/usr/lib/modules/$KR" -name '*.ko*' | wc -l); echo "moduller: $n (atas6: 182)"
     [ "$n" -ge 182 ] || { echo "atas6'dan az modul var"; exit 1; }
-    for m in i915 amdgpu nouveau radeon iwlwifi mt7921e uas bochs vmwgfx; do
+    for m in i915 amdgpu nouveau radeon iwlwifi mt7921e uas bochs vmwgfx tun wireguard nf_tables nft_ct nft_nat nft_masq nft_reject_inet; do
         find "$pkgdir/usr/lib/modules/$KR" -name "$m.ko*" | grep -q . || { echo "modul yok: $m"; exit 1; }
     done
 }

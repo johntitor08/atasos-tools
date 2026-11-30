@@ -291,12 +291,16 @@ print("ok")' 2>&1); echo "  Qt6Gui/pango/pangoft2/GTK3 yeni harfbuzz ile yukleni
                  c=$(ls $K/etc/polkit-1/rules.d/ | tr '\n' ' '); echo "  /etc/polkit-1/rules.d (atasOS kurallari): $c"; grep -q 49-atasos-guc <<< "$c" || H=1
                  c=$(cr /usr/lib/polkit-1/polkitd --help 2>&1 | grep -c -- '--replace'); echo "  polkitd calisiyor (--help): $c"; [ "$c" -ge 1 ] || H=1
                  [ -s $K/etc/pam.d/polkit-1 ] && [ -s $K/usr/lib/pam.d/polkit-1 ] && echo "  PAM: /etc/pam.d/polkit-1 (atasOS) + /usr/lib/pam.d/polkit-1 var" || { echo "  PAM dosyasi eksik <<<"; H=1; } ;;
-        linux)   KR=$(ls $K/boot/vmlinuz-*-atas7 2>/dev/null | sed "s|.*/vmlinuz-||" | sort -V | tail -1); echo "  cekirdek: $KR"
+        linux)   KR=$(tar -tf "${DOSYA[linux]}" | sed -n 's|^\(\./\)\{0,1\}boot/vmlinuz-||p' | head -1); echo "  cekirdek: $KR"
                  c=$(cr sh -c "dd if=/boot/vmlinuz-$KR bs=1 skip=514 count=4 2>/dev/null; echo; strings /boot/vmlinuz-$KR | grep -m1 -o '^$KR'" 2>&1 | tr '\n' ' '); echo "  vmlinuz: $c"; [ "$c" = "HdrS $KR " ] || H=1
                  c=$(cr modinfo -k $KR -F vermagic i915 2>&1); echo "  i915 vermagic: $c"; grep -q "^$KR " <<< "$c" || H=1
                  c=$(cr modprobe -S $KR --show-depends amdgpu 2>&1 | grep -c '^insmod'); echo "  amdgpu bagimlilik zinciri (modules.dep): $c modul"; [ "${c:-0}" -ge 2 ] || H=1
                  c=$(cr sh -c "grep -cE '^CONFIG_(BLK_DEV_NVME|EXT4_FS|DRM_SIMPLEDRM|FRAMEBUFFER_CONSOLE|DEVTMPFS_MOUNT|EFI_STUB)=y' /boot/config-$KR"); echo "  acilis suruculeri gomulu (6/6): $c"; [ "$c" = 6 ] || H=1
                  [ -e $K/boot/vmlinuz-6.16.1-atas6 ] && echo "  eski cekirdek atas6 yerinde (yedek)" || { echo "  atas6 kayboldu <<<"; H=1; }
+                 # atas8: Cloudflare WARP modulleri (TUN, WireGuard, nftables) bu cekirdek icin derlenmis ve bagimliliklari cozuluyor
+                 c=$(cr sh -c "for m in tun wireguard nf_tables nft_ct nft_nat nft_masq nft_reject_inet nft_fib_inet; do modinfo -k $KR -F vermagic \$m 2>/dev/null | grep -q '^$KR ' && echo \$m; done" | tr '\n' ' ')
+                 echo "  WARP modulleri ($KR vermagic): $c"; [ "$(wc -w <<< "$c")" = 8 ] || H=1
+                 c=$(cr modprobe -S $KR --show-depends wireguard 2>&1 | grep -c '^insmod'); echo "  wireguard bagimlilik zinciri: $c modul"; [ "${c:-0}" -ge 2 ] || H=1
                  # nouveau kurali: modprobe 'install' ile yonlendiriyor mu + karar mantigi (sahte sysfs; modprobe CAGRILMAZ)
                  c=$(cr modprobe -c 2>/dev/null | grep -c '^install nouveau /usr/lib/atasos/nouveau-yukle'); echo "  modprobe yapilandirmasi: install nouveau kurali $c"; [ "$c" = 1 ] || H=1
                  c=$(cr sh -c 'T=$(mktemp -d); m(){ mkdir -p $T/$1/bus/pci/devices/x; echo $2 > $T/$1/bus/pci/devices/x/vendor; echo $3 > $T/$1/bus/pci/devices/x/class; }; m h 0x10de 0x030200; m v 0x10de 0x030000; for s in h v; do ATASOS_SYSFS=$T/$s ATASOS_DENEME=1 /usr/lib/atasos/nouveau-yukle; done | tr "\n" " "; rm -rf $T'); echo "  nouveau karari (hibrit 3D denetleyici / VGA NVIDIA): $c"; [ "$c" = "atla yukle " ] || H=1
