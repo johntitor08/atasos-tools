@@ -11,6 +11,7 @@
 set -uo pipefail
 export LC_ALL=C
 [ "$(id -u)" -eq 0 ] || { echo "root gerekli: sudo bash $0"; exit 1; }
+. "$(dirname "$(readlink -f "$0")")/atasos-guvenli-bagla.sh" || { echo "HATA: atasos-guvenli-bagla.sh yok"; exit 1; }
 exec 9>/run/atasos-betik.lock
 flock -n 9 || { echo "  Baska bir atasOS betigi calisiyor. Hicbir sey yapilmadi."; exit 1; }
 P=/veri/atasos-paket
@@ -48,11 +49,12 @@ for p in "${PAKETLER[@]}"; do
 done
 
 mkdir -p $A $K $P/paketler
-mount -o ro /dev/nvme0n1p5 $A || { echo "HATA: p5 baglanamadi"; exit 1; }
+# p5 SALT-OKUNUR loop uzerinden (diske hicbir kosulda yazilmaz); p5 kirliyse derleme YAPILMAZ
+guvenli_bagla /dev/nvme0n1p5 $A || exit 1
 temizle(){
     cd /
     for m in $K/mnt/tarifler $K/tmp $K/sys $K/proc $K/dev/pts $K/dev $K; do mountpoint -q "$m" && umount "$m"; done
-    umount $A 2>/dev/null || echo "  UYARI: p5 ayrilamadi"
+    guvenli_ayir $A || echo "  UYARI: p5 ayrilamadi"
     chown -R 1000:1000 $P/paketler $P/tarifler "$LOG" 2>/dev/null; true; }
 trap temizle EXIT
 exec > >(tee -a "$LOG") 2>&1

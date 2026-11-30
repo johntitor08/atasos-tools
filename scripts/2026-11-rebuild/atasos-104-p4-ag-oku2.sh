@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
 # atasos-104: SALT-OKUNUR teshis (103'un devami) - p4 son acilis: Wi-Fi baglandiktan SONRA ne oldu (NetworkManager son
-#   durumlari, WARP baglanti/guvenlik duvari, nftables), p4 dosya sistemindeki kayitli hatalar. p4 'ro,noload' baglanir.
+#   durumlari, WARP baglanti/guvenlik duvari, nftables), p4 dosya sistemindeki kayitli hatalar. p4 salt-okunur loop ile baglanir.
 #   cikti: ~/atasos-p4-ag-teshis2.txt
 # Kullanim (Konsole'da): sudo bash ~/atasos-104-p4-ag-oku2.sh
 set -uo pipefail
 export LC_ALL=C
 [ "$(id -u)" -eq 0 ] || { echo "root gerekli: sudo bash $0"; exit 1; }
+. "$(dirname "$(readlink -f "$0")")/atasos-guvenli-bagla.sh" || { echo "HATA: atasos-guvenli-bagla.sh yok"; exit 1; }
 exec 9>/run/atasos-betik.lock
 flock -n 9 || { echo "  Baska bir atasOS betigi calisiyor. Hicbir sey yapilmadi."; exit 1; }
 P4=/dev/nvme0n1p4; U=${SUDO_USER:-eren}; OUT=$(getent passwd "$U" | cut -d: -f6)/atasos-p4-ag-teshis2.txt
 [ "$(blkid -s LABEL -o value $P4)" = atasos-kurulu ] || { echo "HATA: $P4 etiketi atasos-kurulu degil"; exit 1; }
 grep -q "^$P4 " /proc/mounts && { echo "  p4 bagli; once ayir. Hicbir sey yapilmadi."; exit 1; }
 M=/mnt/atasos-p4-ro; mkdir -p $M
-mount -o ro,noload $P4 $M || { echo "HATA: p4 salt-okunur baglanamadi"; exit 1; }
-trap 'cd /; umount $M' EXIT
+guvenli_bagla $P4 $M okuma || exit 1
+trap 'cd /; guvenli_ayir $M' EXIT
 J=$M/var/log/journal; J0="journalctl -D $J -b 0 --no-pager -o short-monotonic"
 {
 echo "########## atasos-104  $(date '+%F %T') ##########"

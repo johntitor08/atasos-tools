@@ -2,12 +2,13 @@
 # atasos-100: SALT-OKUNUR teshis. (1) p5'in (veri/kaynak, atasOS'ta /home) dosya sistemi durumu, (2) p4'teki (kurulu
 #   atasOS) kalici gunlukten SON acilisin kapanis kayitlari: atasOS kapanirken p5'i neden temiz ayirmiyor?
 #   - p5: dumpe2fs -h + e2fsck -fn (-n: HICBIR SEY YAZMAZ, onarmaz). p5 bagliysa bu adim atlanir.
-#   - p4: ro,noload ile baglanir (gunluk yeniden oynatilmaz, diske yazilmaz), journalctl -D ile okunur, ayrilir.
+#   - p4: salt-okunur loop ile baglanir (atasos-guvenli-bagla.sh; diske yazilmaz), journalctl -D ile okunur, ayrilir.
 #   - cikti: ~/atasos-p5-teshis.txt (Claude okur). Hicbir diske yazilmaz (cikti dosyasi Kubuntu'nun /home'unda).
 # Kullanim (Konsole'da): sudo bash ~/atasos-100-p5-kapanis-oku.sh
 set -uo pipefail
 export LC_ALL=C
 [ "$(id -u)" -eq 0 ] || { echo "root gerekli: sudo bash $0"; exit 1; }
+. "$(dirname "$(readlink -f "$0")")/atasos-guvenli-bagla.sh" || { echo "HATA: atasos-guvenli-bagla.sh yok"; exit 1; }
 exec 9>/run/atasos-betik.lock
 flock -n 9 || { echo "  Baska bir atasOS betigi calisiyor. Hicbir sey yapilmadi."; exit 1; }
 P4=/dev/nvme0n1p4; P5=/dev/nvme0n1p5
@@ -25,7 +26,7 @@ echo
 echo "== 2/2 p4 gunlugu (son acilislar + son acilisin kapanisi)"
 grep -q "^$P4 " /proc/mounts && { echo "  p4 baska yerde bagli; once ayir"; exit 1; }
 M=/mnt/atasos-p4-ro; mkdir -p $M
-mount -o ro,noload $P4 $M || { echo "  HATA: p4 salt-okunur baglanamadi"; exit 1; }
+guvenli_bagla $P4 $M okuma || exit 1
 J=$M/var/log/journal
 if [ -d $J ]; then
     journalctl -D $J --list-boots --no-pager 2>/dev/null | tail -n 4 | sed 's/^/  /'
@@ -39,6 +40,6 @@ if [ -d $J ]; then
     echo "  -- p4 fstab:"; grep -v '^#' $M/etc/fstab | grep . | sed 's/^/  /'
     echo "  -- home baglama birimi (varsa):"; ls -la $M/etc/systemd/system/*.mount 2>/dev/null | sed 's/^/  /'
 else echo "  p4'te kalici gunluk yok ($J)"; fi
-cd /; umount $M && echo "  p4 ayrildi" || echo "  UYARI: p4 ayrilamadi"
+cd /; guvenli_ayir $M && echo "  p4 ayrildi"
 } 2>&1 | tee "$OUT"
 chown "$U": "$OUT" 2>/dev/null; echo "cikti: $OUT"

@@ -1,25 +1,26 @@
 #!/usr/bin/env bash
 # atasos-99: p4'te (kurulu atasOS) Claude masaustu uygulamasinin "cok yakin" (asiri buyuk) gorunmesinin teshisi.
-#   p4 SALT-OKUNUR baglanir (ro,noload: gunluk bile yeniden oynatilmaz), hicbir dosya degismez.
+#   p4 SALT-OKUNUR loop uzerinden baglanir (atasos-guvenli-bagla.sh; ro,noload tek basina YAZABILIR, loop yazamaz), hicbir dosya degismez.
 #   Yalniz olcekle ilgili ayarlar yazdirilir: ekran olcegi, XWayland olcegi, DPI, ortam degiskenleri,
 #   Claude'un nasil kuruldugu/baslatildigi ve kendi olcek/yakinlastirma kayitlari (oturum bilgisi YAZDIRILMAZ).
 # Kullanim (Konsole'da): sudo bash ~/atasos-99-p4-olcek-teshis.sh
 set -uo pipefail
 export LC_ALL=C
 [ "$(id -u)" -eq 0 ] || { echo "root gerekli: sudo bash $0"; exit 1; }
+. "$(dirname "$(readlink -f "$0")")/atasos-guvenli-bagla.sh" || { echo "HATA: atasos-guvenli-bagla.sh yok"; exit 1; }
 exec 9>/run/atasos-betik.lock
 flock -n 9 || { echo "  Baska bir atasOS betigi calisiyor. Hicbir sey yapilmadi."; exit 1; }
 DEV=/dev/nvme0n1p4
 [ "$(blkid -s LABEL -o value $DEV)" = atasos-kurulu ] || { echo "HATA: $DEV etiketi atasos-kurulu degil"; exit 1; }
 grep -q "^$DEV " /proc/mounts && { echo "  p4 baska bir yerde bagli (Dolphin?); once ayir. Hicbir sey yapilmadi."; exit 1; }
 M=/mnt/atasos-p4-ro; mkdir -p $M
-mount -o ro,noload $DEV $M || { echo "HATA: p4 salt-okunur baglanamadi"; exit 1; }
-trap 'cd /; umount $M 2>/dev/null || echo "  UYARI: p4 ayrilamadi"' EXIT
+guvenli_bagla $DEV $M okuma || exit 1
+trap 'cd /; guvenli_ayir $M' EXIT
 # p4'un /home'u p5:/home-kurulu'dan bind ile gelir (fstab) -> p5 de SALT-OKUNUR baglanir
 D5=/dev/nvme0n1p5; M5=/mnt/atasos-p5-ro
 echo "  p4 fstab /home satiri: $(grep -E '[[:space:]]/home[[:space:]]' $M/etc/fstab | tr -s ' \t' ' ')"
 if [ "$(blkid -s LABEL -o value $D5)" = atasOS ] && ! grep -q "^$D5 " /proc/mounts; then
-    mkdir -p $M5 && mount -o ro,noload $D5 $M5 && trap 'cd /; umount $M 2>/dev/null || echo "  UYARI: p4 ayrilamadi"; umount $M5 2>/dev/null || echo "  UYARI: p5 ayrilamadi"' EXIT
+    guvenli_bagla $D5 $M5 okuma && trap 'cd /; guvenli_ayir $M; guvenli_ayir $M5' EXIT
 else echo "  UYARI: p5 baglanamadi (zaten bagli ya da etiket farkli)"; fi
 
 echo "== Claude nasil kurulu"
