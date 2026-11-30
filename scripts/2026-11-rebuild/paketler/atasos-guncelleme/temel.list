@@ -40,3 +40,4 @@ libfontenc
 libxfont2
 xorg-server
 xwayland
+ffmpeg

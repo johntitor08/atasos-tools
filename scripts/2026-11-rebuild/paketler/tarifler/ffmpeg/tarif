@@ -1,0 +1,80 @@
+# atasOS tarifi: ffmpeg (v36-v38'de 7.1 = 7.1.0; libavcodec 61, /usr/lib64). Firefox H.264/AAC videolarini sistemin
+# libavcodec'iyle cozer (dlopen libavcodec.so.61) -> web videosu dogrudan bu kutuphaneden gecer. 13. parti: 7.1 serisinin
+# son surumu 7.1.5 (7.1.1 + 7.1.2'de 12 CVE; cozuculer/ayristiricilar). SONAME'ler degismez (ABI 61/59/10/5/8).
+# Yapilandirma v38'deki ile BIREBIR (ffmpeg -version 'configuration:' satiri): dis kodek kutuphanesi YOK.
+# Derleme sonunda ffmpeg-v38-referans.txt ile karsilastirilir (ffmpeg_ozet ile, LC_ALL=C):
+#   - yapilandirma satiri + her kutuphanenin/ikilinin NEEDED'i: HER fark -> DUR
+#   - bilesenler (cozucu/kodlayici/demuxer/muxer/protokol/filtre/bsf/hwaccel): EKSILEN -> DUR, upstream'in EKLEDIGI -> bilgi
+# ABI: 7 kutuphanenin her biri icin eski (v38) tum disa acik semboller yenisinde olmali.
+name=ffmpeg
+version=7.1.5
+release=1
+description="FFmpeg (libavcodec/libavformat ...) - guvenlik guncellemesi (7.1 -> 7.1.5)"
+depends=()
+source=(ffmpeg-7.1.5.tar.xz ffmpeg-v38-referans.txt)
+
+KUTUPHANELER="libavcodec.so.61 libavdevice.so.61 libavfilter.so.10 libavformat.so.61 libavutil.so.59 libswresample.so.5 libswscale.so.8"
+
+ffmpeg_ozet() {  # $1 = kok dizin (v38 ya da $pkgdir); ffmpeg-v38-referans.txt bu islevle uretildi. Satir: "bolum<TAB>deger"
+    local R=$1 k b; local -x LC_ALL=C LD_LIBRARY_PATH="$1/usr/lib64"
+    local F="$R/usr/bin/ffmpeg"
+    { "$F" -hide_banner -version | sed -n 's/^configuration: */yapilandirma\t/p'
+      for k in $KUTUPHANELER; do readelf -d "$R/usr/lib64/$k" | sed -n "s/.*NEEDED.*\[\(.*\)\]/needed:$k\t\1/p"; done
+      for b in ffmpeg ffprobe; do readelf -d "$R/usr/bin/$b" | sed -n "s/.*NEEDED.*\[\(.*\)\]/needed:$b\t\1/p"; done
+      "$F" -hide_banner -decoders | awk 'f{print "cozucu\t"$2} /^ *-+$/{f=1}'
+      "$F" -hide_banner -encoders | awk 'f{print "kodlayici\t"$2} /^ *-+$/{f=1}'
+      "$F" -hide_banner -demuxers | awk 'f{print "demuxer\t"$2} /^ *-+$/{f=1}'
+      "$F" -hide_banner -muxers   | awk 'f{print "muxer\t"$2} /^ *-+$/{f=1}'
+      "$F" -hide_banner -protocols | awk '/^Input:/{s="protokol-g";next} /^Output:/{s="protokol-c";next} s{print s"\t"$1}'
+      "$F" -hide_banner -filters  | awk 'f{print "filtre\t"$2} /^Filters:/{f=0} /^ *\| = Source/{f=1}'
+      "$F" -hide_banner -bsfs     | awk 'NR>1{print "bsf\t"$1}'
+      "$F" -hide_banner -hwaccels | awk 'NR>1 && NF{print "hwaccel\t"$1}'
+    } | sort -u
+}
+
+abi_denetle() {  # $1 = kutuphane adi (soname): eski (sistem, v38) tum disa acik sembolleri yenisinde var mi
+    local LC_ALL=C eski yeni eksik
+    eski=$(readlink -f "/usr/lib64/$1" 2>/dev/null); yeni=$(readlink -f "$pkgdir/usr/lib64/$1")
+    [ -f "$yeni" ] || { echo "ABI: yeni $1 yok"; exit 1; }
+    [ -f "$eski" ] || { echo "ABI: sistemde eski $1 yok (beklenmedik)"; exit 1; }
+    eksik=$(comm -23 <(nm -D --defined-only "$eski" | awk '{print $3}' | sort -u) <(nm -D --defined-only "$yeni" | awk '{print $3}' | sort -u))
+    [ -z "$eksik" ] || { echo "ABI: yeni $1 su sembolleri vermiyor:"; echo "$eksik" | head; exit 1; }
+    echo "ABI: $1 eski surumun tum sembollerini veriyor ($(nm -D --defined-only "$yeni" | wc -l) sembol)"
+}
+
+build() {
+    cd "$srcdir/ffmpeg-7.1.5"
+    # v38 ile ayni yapilandirma (ffmpeg -version: --prefix=/usr --libdir=/usr/lib64 --disable-static --enable-shared
+    # --disable-debug --disable-doc); kendiliginden algilananlar (zlib, bzlib, lzma, libdrm, xcb, nasm) v38'deki gibi
+    # atasOS: libdrm.pc /usr/lib64/pkgconfig'te -> lib64 once (yoksa libdrm algilanmaz: hwaccel drm + libavutil/libavdevice
+    # NEEDED libdrm v38'den eksik kalir). --disable-alsa: p5 derleme ortaminda alsa-lib algilaniyor ama v38'in libavdevice'i
+    # libasound'a BAGLI DEGIL (alsa indev/outdev yok) -> v38 ile ayni kalsin diye kapali. --disable-vaapi: lib64 pkg-config
+    # yolu libva'yi da buldurur (libva/libva-drm/libva-x11/libX11'e baglanirdi); v38'de VA-API yok -> guvenlik guncellemesi
+    # ozellik degistirmesin.
+    export PKG_CONFIG_PATH=/usr/lib64/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig
+    ./configure --prefix=/usr --libdir=/usr/lib64 --disable-static --enable-shared --disable-debug --disable-doc --disable-alsa --disable-vaapi || exit 1
+    make -j"$(nproc)" || exit 1
+    make DESTDIR="$pkgdir" install || exit 1
+    rm -rf "$pkgdir/etc" "$pkgdir/var"
+
+    for k in $KUTUPHANELER; do abi_denetle $k; done
+    for k in libavcodec libavdevice libavfilter libavformat libavutil libswresample libswscale; do
+        [ -s "$pkgdir/usr/lib64/pkgconfig/$k.pc" ] || { echo "$k.pc YOK"; exit 1; }; done
+    [ -x "$pkgdir/usr/bin/ffmpeg" ] && [ -x "$pkgdir/usr/bin/ffprobe" ] || { echo "ffmpeg/ffprobe YOK"; exit 1; }
+    [ -e "$pkgdir/usr/bin/ffplay" ] && { echo "ffplay pakette (v38'de yok; SDL'e baglanirdi)"; exit 1; }
+    LD_LIBRARY_PATH="$pkgdir/usr/lib64" "$pkgdir/usr/bin/ffmpeg" -hide_banner -version | grep -q '^ffmpeg version 7\.1\.5 ' \
+        || { echo "ffmpeg surumu 7.1.5 degil"; exit 1; }
+
+    # yapilandirma satirinda v38'e gore bilinen ekler: --disable-alsa --disable-vaapi (yukarida; v38'de ikisi de yoktu). Yalniz onlar
+    # cikarilip karsilastirilir; baska her yapilandirma farki DUR.
+    ffmpeg_ozet "$pkgdir" | sed '/^yapilandirma\t/s/ --disable-alsa --disable-vaapi$//' > "$srcdir/yeni-ozet.txt"
+    local LC_ALL=C cikan giren
+    cikan=$(comm -23 "$srcdir/ffmpeg-v38-referans.txt" "$srcdir/yeni-ozet.txt")
+    giren=$(comm -13 "$srcdir/ffmpeg-v38-referans.txt" "$srcdir/yeni-ozet.txt")
+    [ -z "$cikan" ] || { echo "v38'de olup yenide OLMAYAN (yapilandirma/NEEDED/bilesen):"; echo "$cikan" | sed 's/^/  - /'; exit 1; }
+    sert=$(grep -E '^(yapilandirma|needed:)' <<< "$giren" || true)
+    [ -z "$sert" ] || { echo "yapilandirma/NEEDED farki:"; echo "$sert" | sed 's/^/  + /'; exit 1; }
+    echo "yapilandirma + NEEDED v38 ile ayni; v38 bilesenlerinin hepsi var ($(wc -l < "$srcdir/yeni-ozet.txt") satir)"
+    [ -n "$giren" ] && { echo "upstream'in ekledigi bilesenler (bilgi):"; echo "$giren" | sed 's/^/  + /'; }
+    true
+}
