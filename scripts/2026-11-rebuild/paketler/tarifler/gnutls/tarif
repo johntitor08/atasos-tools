@@ -3,7 +3,7 @@
 # ozdes kopya (OpenSSL gibi): paket ikisini de gunceller. /etc/gnutls/config'e dokunulmaz.
 name=gnutls
 version=3.8.14
-release=1
+release=2
 description="GnuTLS TLS kutuphanesi - guvenlik guncellemesi"
 depends=(libtasn1)
 source=(gnutls-3.8.14.tar.xz)
@@ -27,6 +27,9 @@ build() {
         --without-idn --without-zstd --without-brotli --without-tpm --without-tpm2 --disable-guile
     make -j"$(nproc)"
     make DESTDIR="$pkgdir" install
+    # release 2: info/dir pakete girmez (gnutls+libtasn1 cakismasi); dizin kurulum kancasinda (kancalar) yeniden uretilir
+    rm -f "$pkgdir/usr/share/info/dir"
+    [ -e "$pkgdir/usr/share/info/dir" ] && { echo "info/dir hala pakette"; exit 1; }
     rm -f "$pkgdir"/usr/lib/libgnutls*.la
     readelf -d "$pkgdir/usr/lib/libgnutls.so.30" | grep -q 'NEEDED.*libtasn1\.so\.6' || { echo "gnutls libtasn1.so.6'ya bagli degil"; exit 1; }
     for l in libp11-kit libunistring libidn2; do

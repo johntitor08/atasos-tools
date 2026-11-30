@@ -2,7 +2,7 @@
 # gnutls 3.8.14 gomulu kopyayi kaldirdi ve sistem libtasn1'i istiyor. Yeni kutuphane (libtasn1.so.6), uzerine yazilan dosya yok.
 name=libtasn1
 version=4.21.0
-release=1
+release=2
 description="libtasn1 ASN.1 kutuphanesi (GnuTLS bagimliligi)"
 depends=()
 source=(libtasn1-4.21.0.tar.gz)
@@ -11,6 +11,9 @@ build() {
     ./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/libtasn1-4.21.0
     make -j"$(nproc)"
     make DESTDIR="$pkgdir" install
+    # release 2: info/dir pakete girmez (gnutls+libtasn1 cakismasi); dizin kurulum kancasinda (kancalar) yeniden uretilir
+    rm -f "$pkgdir/usr/share/info/dir"
+    [ -e "$pkgdir/usr/share/info/dir" ] && { echo "info/dir hala pakette"; exit 1; }
     rm -f "$pkgdir"/usr/lib/libtasn1.la
     [ -f "$pkgdir/usr/lib/libtasn1.so.6" ] || { echo "libtasn1.so.6 /usr/lib altinda degil"; exit 1; }
 }

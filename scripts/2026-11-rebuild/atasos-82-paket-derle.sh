@@ -188,6 +188,14 @@ echo "########## 4/4  DUMAN TESTI (yalniz gecici katmanda) ##########"
 # p5 (gelistirme sistemi) /etc/sudoers 0440 degil; ISO ve kurulu sistemlerde 0440 -> gecici katmanda kurulu sistemi taklit et
 chown root:root $K/etc/sudoers && chmod 0440 $K/etc/sudoers
 # paketler derleme adiminda zaten gecici katmana kuruldu
+# gnutls/libtasn1 release 2: info/dir paketlerde YOK; kurulum kancasi tum info dosyalarindan yeniden uretir. Yukseltmede atspkg
+# eski paketin dir'ini siler -> kanca calismasaydi dizin kaybolurdu. Denetim: dir var, iki paketin girdisi + libc/coreutils var.
+info_dizin_denetle() {
+    local c n; c=$(cr sh -c 'grep -cE "^\* (GnuTLS|libtasn1|Libc|Coreutils|libc|coreutils):" /usr/share/info/dir 2>/dev/null'); n=$(grep -c '^\* ' $K/usr/share/info/dir 2>/dev/null)
+    grep -q "^usr/share/info/dir$" $K/var/lib/atspkg/db/$p/files 2>/dev/null && { echo "  $p: info/dir hala paket kaydinda <<<"; H=1; }
+    echo "  $p: info dizini yeniden uretildi: ${n:-0} girdi (GnuTLS/libtasn1/libc/coreutils basliklari: ${c:-0})"
+    [ "${n:-0}" -ge 100 ] && [ "${c:-0}" -ge 3 ] || H=1
+}
 for p in "${PAKETLER[@]}"; do
     case $p in
         openssl) v=$(cr openssl version 2>&1); echo "  openssl version: $v"; grep -q "^OpenSSL 3.5.9" <<< "$v" || H=1
@@ -342,10 +350,12 @@ print("ok")' 2>&1); echo "  Qt6Gui/pango/pangoft2/GTK3 yeni harfbuzz ile yukleni
                  c=$(cr sh -c 'd=$(mktemp -d) && cd $d && echo atasos > a && bsdtar --zstd -cf a.tar.zst a && rm a && bsdtar -xf a.tar.zst && cat a; rm -rf $d' 2>&1); echo "  bsdtar zstd gidis-donus: $c"; [ "$c" = atasos ] || H=1 ;;
         libxslt) v=$(cr xsltproc --version 2>&1 | head -1); echo "  libxslt: $v"; grep -q "libxslt 10143" <<< "$v" || H=1
                  c=$(cr sh -c 'd=$(mktemp -d) && printf "<a><b>atasos</b></a>" > $d/x.xml && printf "<xsl:stylesheet version=\"1.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\"><xsl:output method=\"text\"/><xsl:template match=\"/\"><xsl:value-of select=\"/a/b\"/></xsl:template></xsl:stylesheet>" > $d/s.xsl && xsltproc $d/s.xsl $d/x.xml; rm -rf $d' 2>&1); echo "  xsltproc donusum: $c"; [ "$c" = atasos ] || H=1 ;;
-        libtasn1) v=$(cr asn1Parser --version 2>&1 | head -1); echo "  libtasn1: $v"; grep -q "4\.21\.0" <<< "$v" || H=1 ;;
+        libtasn1) v=$(cr asn1Parser --version 2>&1 | head -1); echo "  libtasn1: $v"; grep -q "4\.21\.0" <<< "$v" || H=1
+                 info_dizin_denetle ;;
         gnutls)  v=$(cr gnutls-cli --version 2>&1 | head -1); echo "  gnutls: $v"; grep -q "3\.8\.14" <<< "$v" || H=1
                  cmp -s $K/usr/lib/libgnutls.so.30 $K/usr/lib64/libgnutls.so.30 && echo "  gnutls: lib ve lib64 kopyalari ayni" || { echo "  gnutls: lib64 kopyasi farkli <<<"; H=1; }
-                 c=$(cr sh -c 'gnutls-cli --port 443 archive.org < /dev/null 2>&1 | grep -c "Handshake was completed"'); echo "  gnutls TLS (archive.org, sertifika dogrulamali): $c"; [ "$c" = 1 ] || H=1 ;;
+                 c=$(cr sh -c 'gnutls-cli --port 443 archive.org < /dev/null 2>&1 | grep -c "Handshake was completed"'); echo "  gnutls TLS (archive.org, sertifika dogrulamali): $c"; [ "$c" = 1 ] || H=1
+                 info_dizin_denetle ;;
         glib)    v=$(cr gsettings --version 2>&1); echo "  glib (gsettings): $v"; [ "$v" = 2.82.5 ] || H=1
                  c=$(cr sh -c 'gio info / 2>&1 | grep -c "standard::type"'); echo "  gio info /: $c alan"; [ "${c:-0}" -ge 1 ] || H=1
                  cr glib-compile-schemas --strict --dry-run /usr/share/glib-2.0/schemas >/dev/null 2>&1 && echo "  glib-compile-schemas: semalar gecerli" || { echo "  glib-compile-schemas HATA <<<"; H=1; } ;;

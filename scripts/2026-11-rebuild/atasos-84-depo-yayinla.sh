@@ -53,8 +53,11 @@ done
 echo
 echo "########## 3/4  ONAY ##########"
 echo "  Yeni dizin:"; sed 's/^/    /' $T/yeni.index
+# onceden basilmis tuslar (betik calisirken terminale yazilanlar) yaniti bozmasin: bekleyen girdiyi bosalt
+while read -r -t 0.2 -n 4096 _ 2>/dev/null; do :; done
 read -r -p "  Paketler ve imzali dizin archive.org'a (atasos-depo) yuklensin mi? 'evet' yaz: " C
-[ "$C" = evet ] || { echo "  iptal; hicbir sey yuklenmedi."; exit 0; }
+C=$(printf '%s' "$C" | tr -d '[:space:]')   # bosluklar sayilmaz; yanit yine TAM 'evet' olmali
+[ "$C" = evet ] || { echo "  iptal (yanit: '$C'); hicbir sey yuklenmedi."; exit 0; }
 
 echo
 echo "########## 4/4  YUKLEME ##########"
