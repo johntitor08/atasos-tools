@@ -79,6 +79,8 @@ dönüştürülecek ilk adaylar bunlar.
     (varsayılan tarayıcı girdisi `userapp-Firefox-*.desktop` için de aynısı)
   - Claude Desktop: menü ve `~/.config/autostart/claude-desktop.desktop` Exec'ine `--force-device-scale-factor=2`
   - Steam: `flatpak override --user --env=STEAM_FORCE_DESKTOPUI_SCALING=2 com.valvesoftware.Steam`
+  - Discord (Flatpak): `~/.var/app/com.discordapp.Discord/config/discord-flags.conf` → `--force-device-scale-factor=2`
+    (Flatpak başlatıcısı bu dosyadaki her satırı Discord'a bayrak olarak verir)
   - Claude kendini bayraksız yeniden başlatabiliyor (systemd --user altından) → bayrak kaybolur, 4x olur.
     Kalıcı çözüm oturum ortamında `GDK_DPI_SCALE=0.5`: `~/.config/plasma-workspace/env/atasos-gdk-dpi.sh`
     (adı `atasos-olcek.sh` olmamalı, hidpi betiğini kapatır); o anki oturum için
