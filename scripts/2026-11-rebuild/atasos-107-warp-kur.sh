@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Cloudflare WARP (yalnizca servis + warp-cli; GUI/taskbar yok) ve bagimliliklari.
-#   Gerekli cekirdek: 6.18.65-atas8 (TUN, NF_TABLES, WIREGUARD) -> atasos-88-cekirdek-atas8.sh
+#   Gerekli cekirdek: 6.18.65-atas8 (TUN, NF_TABLES, WIREGUARD) -> atasos-106-cekirdek-atas8.sh
 #   Kullanici tarafi root'suz derlendi, imzalari dogrulandi, /home/ata/build/warp/stage altinda:
 #     libmnl 1.0.5, libnftnl 1.3.2, nftables 1.1.7 (nft), tpm2-tss 4.2.3 (fapi/policy kapali)
 #   WARP: /home/ata/build/warp/deb/root  (cloudflare-warp_2026.8.2115.0_amd64.deb, sha256 dogrulandi)
 # Kurulan her dosya /usr/share/atasos/warp-dosyalar.txt'ye yazilir (kaldirmak icin).
 # Kayit (warp-cli registration new) BU BETIKTE YOK: Cloudflare kullanim kosullarini kullanici kabul eder.
-# Kullanim: sudo bash /home/ata/atasos-tools/scripts/2026-11-rebuild/atasos-89-warp-kur.sh
+# Kullanim: sudo bash /home/ata/atasos-tools/scripts/2026-11-rebuild/atasos-107-warp-kur.sh
 set -uo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "root gerekli: sudo bash $0"; exit 1; }
 exec 9>/run/atasos-betik.lock

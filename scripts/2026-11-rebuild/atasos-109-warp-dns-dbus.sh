@@ -4,14 +4,14 @@
 # eziyor. nsswitch "resolve" ile resolved'a sordugu icin isimler hala modem DNS'inden (192.168.1.1) cozuluyor
 # ve Turk Telekom engeli (discord.com -> engel sunucusu) devam ediyor.
 # Cozum: warp-svc'ye dbus + systemd-resolved'dan SONRA baslama kurali (drop-in), sonra servisi yeniden baslat.
-# Kullanim: sudo bash /home/ata/atasos-tools/scripts/2026-11-rebuild/atasos-91-warp-dns-dbus.sh
+# Kullanim: sudo bash /home/ata/atasos-tools/scripts/2026-11-rebuild/atasos-109-warp-dns-dbus.sh
 set -uo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "root gerekli: sudo bash $0"; exit 1; }
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 D=/etc/systemd/system/warp-svc.service.d
 mkdir -p $D
 cat > $D/atasos-dbus.conf <<'EOF'
-# atasos-91: warp-svc DNS'i systemd-resolved'a D-Bus uzerinden verir; dbus hazir olmadan baslamasin.
+# atasos-109: warp-svc DNS'i systemd-resolved'a D-Bus uzerinden verir; dbus hazir olmadan baslamasin.
 # atasOS'ta /var/run -> /run symlink'i yok (bos klasor); warp-svc (zbus) varsayilan olarak
 # /var/run/dbus/system_bus_socket'i ariyor. Dogru adresi acikca ver.
 [Unit]

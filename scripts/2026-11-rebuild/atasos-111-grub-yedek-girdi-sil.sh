@@ -2,7 +2,7 @@
 # Kubuntu GRUB menusunden "yedek cekirdek 6.16.1-atas6" girdisini kaldirir. SADECE menu girdisi:
 # /boot/*-6.16.1-atas6 ve /usr/lib/modules/6.16.1-atas6 diskte kalir (gerekirse girdi geri eklenebilir).
 # Degisen /etc/grub.d dosyasinin eski hali /home/ata/grub-yedek-93/ altina kopyalanir.
-# Kullanim: sudo bash /home/ata/atasos-tools/scripts/2026-11-rebuild/atasos-93-grub-yedek-girdi-sil.sh
+# Kullanim: sudo bash /home/ata/atasos-tools/scripts/2026-11-rebuild/atasos-111-grub-yedek-girdi-sil.sh
 set -uo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "root gerekli: sudo bash $0"; exit 1; }
 exec 9>/run/atasos-betik.lock

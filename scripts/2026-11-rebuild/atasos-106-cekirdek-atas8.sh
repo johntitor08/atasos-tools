@@ -7,7 +7,7 @@
 #   2) Kubuntu'yu (p2) baglar, /etc/grub.d/45_atasos_atas8 yazar, chroot icinde update-grub calistirir
 #   3) grub-reboot ile SADECE BIR SONRAKI acilisi atas8'e ayarlar. Acilmazsa tekrar baslatinca atas7 gelir.
 # atas7'ye ve GRUB'daki mevcut atasOS girdisine DOKUNMAZ.
-# Kullanim: sudo bash /home/ata/atasos-tools/scripts/2026-11-rebuild/atasos-88-cekirdek-atas8.sh
+# Kullanim: sudo bash /home/ata/atasos-tools/scripts/2026-11-rebuild/atasos-106-cekirdek-atas8.sh
 set -uo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "root gerekli: sudo bash $0"; exit 1; }
 exec 9>/run/atasos-betik.lock

@@ -6,13 +6,13 @@
 # Cozum: NetworkManager DHCP'den gelen DNS'i resolved'a vermesin (dns=none).
 #   WARP acikken: tek DNS 127.0.2.2/127.0.2.3 (WARP).  WARP kapaliyken: FallbackDNS 1.1.1.1 9.9.9.9 8.8.8.8 (90-atasos.conf).
 # Geri almak icin: rm /etc/NetworkManager/conf.d/91-atasos-warp-dns.conf && systemctl reload NetworkManager
-# Kullanim: sudo bash /home/ata/atasos-tools/scripts/2026-11-rebuild/atasos-92-warp-dns-nm.sh
+# Kullanim: sudo bash /home/ata/atasos-tools/scripts/2026-11-rebuild/atasos-110-warp-dns-nm.sh
 set -uo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "root gerekli: sudo bash $0"; exit 1; }
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 F=/etc/NetworkManager/conf.d/91-atasos-warp-dns.conf
 cat > $F <<'EOF'
-# atasos-92: modem (DHCP) DNS'i kullanma; Turk Telekom DNS'i Discord'u engel sunucusuna yonlendiriyor.
+# atasos-110: modem (DHCP) DNS'i kullanma; Turk Telekom DNS'i Discord'u engel sunucusuna yonlendiriyor.
 # WARP acikken DNS = WARP (127.0.2.2), kapaliyken resolved FallbackDNS (1.1.1.1 9.9.9.9 8.8.8.8).
 [main]
 dns=none

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# atasos-89 hatasi duzeltmesi: "cp -a stage/. /" mevcut klasorlerin sahipligini stage'den (ata:ata) aldi.
+# atasos-107 hatasi duzeltmesi: "cp -a stage/. /" mevcut klasorlerin sahipligini stage'den (ata:ata) aldi.
 # Etkilenen klasorler (stage agacinda olanlar): / /usr /usr/lib /usr/sbin /etc /etc/nftables /etc/nftables/osf
 # ve /usr/share/atasos/warp-dosyalar.txt'deki tum dosyalar. Hepsi root:root yapilir; izinler (755/644) zaten dogru.
-# Kullanim: sudo bash /home/ata/atasos-tools/scripts/2026-11-rebuild/atasos-90-warp-sahiplik-duzelt.sh
+# Kullanim: sudo bash /home/ata/atasos-tools/scripts/2026-11-rebuild/atasos-108-warp-sahiplik-duzelt.sh
 set -uo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "root gerekli: sudo bash $0"; exit 1; }
 LISTE=/usr/share/atasos/warp-dosyalar.txt
