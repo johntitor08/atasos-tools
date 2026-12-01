@@ -7,6 +7,8 @@
 #   grub.d DISINA yedeklenir (grub.d icindeki yedekler de menuye girer). p4'e yalniz okumak icin bakilir.
 #   atasOS icinden eklenmis gecici atas8 deneme girdisi (/etc/grub.d/45_atasos_atas8; atas8 artik linux 6.18.65-2
 #   paketinde) varsa o da /root/45_atasos_atas8.yedek-* olarak grub.d DISINA tasinir -> menude cift atas8 olmaz.
+#   MENUYE HIC GIRMEYEN cekirdekler (HARIC): 6.16.1-atas6 - kullanici 2026-12-01'de atas6 yedek girdisini kaldirdi
+#   (atasOS icinden atasos-111) ve "silinmis kalsin" dedi. Dosyalari p4'te durur; yalniz menuye eklenmez.
 # Kullanim (Konsole'da): sudo bash ~/atasos-96-p4-cekirdek-grub.sh
 set -uo pipefail
 export LC_ALL=C
@@ -22,7 +24,9 @@ DEV=$(blkid -U "$UUID") || { echo "HATA: UUID $UUID olan bolum yok"; exit 1; }
 M=$(mktemp -d /run/atasos-p4.XXXX)
 trap 'guvenli_ayir "$M"; rmdir "$M" 2>/dev/null' EXIT
 if findmnt -n "$DEV" >/dev/null; then B=$(findmnt -nfo TARGET "$DEV"); else guvenli_bagla "$DEV" "$M" okuma || exit 1; B=$M; fi
-mapfile -t CEK < <(ls "$B"/boot/vmlinuz-*-atas[0-9]* 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -rV)
+HARIC="6.16.1-atas6"   # bosluklu liste; bu cekirdekler menuye EKLENMEZ (yukaridaki aciklama)
+mapfile -t CEK < <(ls "$B"/boot/vmlinuz-*-atas[0-9]* 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -rV | grep -vxF -f <(tr ' ' '\n' <<< "$HARIC"))
+for h in $HARIC; do [ -e "$B/boot/vmlinuz-$h" ] && echo "  menu disi (HARIC): $h (dosyalari p4'te duruyor)"; done
 [ ${#CEK[@]} -gt 0 ] || { echo "HATA: $DEV/boot'ta atasN cekirdegi yok"; exit 1; }
 for k in "${CEK[@]}"; do
     [ -d "$B/usr/lib/modules/$k" ] && echo "  cekirdek: $k (moduller var)" || echo "  cekirdek: $k (UYARI: /usr/lib/modules/$k yok)"
