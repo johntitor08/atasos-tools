@@ -21,7 +21,7 @@ KN=/veri/atasos-iso/kanal
 LOG=$P/derleme-$(date +%Y%m%d-%H%M).log
 PAKETLER=("$@"); [ ${#PAKETLER[@]} -gt 0 ] || PAKETLER=(openssl curl sudo)
 # bagimlilik sirasi: her paket derlenir derlenmez gecici katmana kurulur, sonrakiler ona karsi derlenir (nss -> nspr+sqlite)
-SIRA=(openssl curl sudo expat zlib xz dbus libxml2 libxslt libpng libarchive libtasn1 gnutls glib nspr sqlite nss libcups python git libjpeg-turbo freetype harfbuzz libx11 libxrender libxi libxtst libxpm libfontenc libxfont2 xorg-server xwayland ffmpeg pipewire polkit polkit-kde-agent openssh linux atasos-xdg-open xdg-desktop-portal xdg-desktop-portal-kde fastfetch atasos-masaustu atasos-guncelleme)
+SIRA=(openssl curl sudo expat zlib xz dbus libxml2 libxslt libpng libarchive libtasn1 gnutls glib nspr sqlite nss libcups python git libjpeg-turbo freetype harfbuzz libx11 libxrender libxi libxtst libxpm libfontenc libxfont2 xorg-server xwayland ffmpeg pipewire polkit polkit-kde-agent kcoreaddons konsole dolphin openssh linux atasos-xdg-open xdg-desktop-portal xdg-desktop-portal-kde fastfetch atasos-masaustu atasos-guncelleme)
 S2=(); for s in "${SIRA[@]}"; do for p in "${PAKETLER[@]}"; do [ "$p" = "$s" ] && S2+=("$p"); done; done
 for p in "${PAKETLER[@]}"; do [[ " ${SIRA[*]} " == *" $p "* ]] || S2+=("$p"); done
 PAKETLER=("${S2[@]}")
@@ -324,6 +324,26 @@ print("ok")' 2>&1); echo "  Qt6Gui/pango/pangoft2/GTK3 yeni harfbuzz ile yukleni
                  c=$(cr stat -c '%a %U' /usr/libexec/Xorg.wrap); echo "  Xorg.wrap (kurulum sonrasi): $c"; [ "$c" = "4555 root" ] || H=1
                  c=$(grep -h needs_root_rights $K/etc/X11/Xwrapper.config 2>/dev/null); echo "  /etc/X11/Xwrapper.config korunuyor: ${c:-YOK}" ;;
         xwayland) v=$(cr Xwayland -version 2>&1 | grep -m1 -i 'version'); echo "  Xwayland: $v"; grep -q '24\.1\.15' <<< "$v" || H=1 ;;
+        # 18. parti KDE guvenlik yamalari (surum ayni, yamali):
+        # kcoreaddons: KURULU kutuphaneye karsi kucuk program derle -> KShell::quoteArg("a\001b c") kontrol karakterini atmali
+        # (SEKIZLIK \001: C++'ta "\x01b" 0x1b=ESC olarak okunur, b'yi yutar -> ilk denemede test yanlisti)
+        kcoreaddons) c=$(cr sh -c 'd=$(mktemp -d); cat > $d/t.cpp <<"CPP"
+#include <KShell>
+#include <QString>
+#include <cstdio>
+int main() { printf("%s|%s\n", KShell::quoteArg(QStringLiteral("a\001b c")).toUtf8().constData(), KShell::quoteArg(QStringLiteral("\001")).toUtf8().constData()); }
+CPP
+g++ -std=c++17 -fPIC $d/t.cpp -I/usr/include -I/usr/include/QtCore -I/usr/include/KF6/KCoreAddons -L/usr/lib64 -lKF6CoreAddons -L/usr/lib -lQt6Core -o $d/t 2>&1 | tail -3 && $d/t; rm -rf $d' 2>&1)
+                 echo "  KShell::quoteArg (kurulu kutuphane; a<0x01>b c | <0x01>): $c (beklenen: 'ab c'|'')"; [ "$c" = "'ab c'|''" ] || H=1 ;;
+        # konsole: offscreen gercek calistirma. Denetim: gecerli programla '-c touch b' -> b OLUSUR (Konsole calisiyor);
+        # var olmayan programla '-c touch a' -> yamali Konsole argumanlari atar -> a OLUSMAMALI (eskisi bash -c ile olustururdu)
+        konsole) c=$(cr sh -c 'export QT_QPA_PLATFORM=offscreen XDG_RUNTIME_DIR=$(mktemp -d); chmod 700 $XDG_RUNTIME_DIR; rm -f /tmp/kanit-a /tmp/kanit-b
+                     timeout 20 dbus-run-session -- konsole --separate -e /bin/sh -c "touch /tmp/kanit-b" >/dev/null 2>&1
+                     timeout 20 dbus-run-session -- konsole --separate -e yok-boyle-telnet -c "touch /tmp/kanit-a" >/dev/null 2>&1
+                     echo "b:$([ -e /tmp/kanit-b ] && echo var || echo yok) a:$([ -e /tmp/kanit-a ] && echo var || echo yok)"; rm -f /tmp/kanit-a /tmp/kanit-b' 2>&1 | tail -1)
+                 echo "  Konsole (b: denetim komutu calisti mi, a: bulunamayan programin argumani calisti mi): $c"; [ "$c" = "b:var a:yok" ] || H=1 ;;
+        dolphin) c=$(cr sh -c 'QT_QPA_PLATFORM=offscreen dolphin --version 2>&1 | tail -1'); echo "  dolphin: $c"; grep -q '24\.12\.3' <<< "$c" || H=1
+                 true ;;
         # ffmpeg: H.264 Main + AAC deneme videosu (kaynak/, DOGRULANMIS'te) -> video kareleri v38 ffmpeg 7.1'in framemd5'iyle
         # BIREBIR ayni olmali (H.264 cozucu bit-exact); ses sonuna kadar cozulmeli; yerlesik kodlayicilarla gidis-donus
         ffmpeg) v=$(cr ffmpeg -hide_banner -version 2>&1 | head -1); echo "  ffmpeg: $v"; grep -q '^ffmpeg version 7\.1\.5 ' <<< "$v" || H=1
@@ -393,7 +413,7 @@ print("ok")' 2>&1); echo "  Qt6Gui/pango/pangoft2/GTK3 yeni harfbuzz ile yukleni
                  grep -q 'atasos-firefox-guncelle --en-yeni' $K/usr/bin/atasos-guncelleme-denetle && grep -q '/usr/bin/atasos-firefox-guncelle; rc' $K/usr/bin/atasos-guncelle \
                      && echo "  bildirim + Sistemi Guncelle Firefox'u da denetliyor" || { echo "  Firefox adimi eksik <<<"; H=1; }
                  c=$(cr /usr/bin/atasos-firefox-guncelle --en-yeni 2>&1); echo "  Firefox (kurulu en-yeni): ${c:-/opt/firefox yok ya da Mozillaya ulasilamadi (bilgi)}"
-                 for t in xz dbus nspr sqlite nss libcups python git libjpeg-turbo freetype linux pipewire polkit harfbuzz polkit-kde-agent openssh libx11 libxrender libxi libxtst libxpm libfontenc libxfont2 xorg-server xwayland ffmpeg; do grep -qx "$t" $K/usr/share/atasos-guncelleme/temel.list || { echo "  temel.list: $t YOK <<<"; H=1; }; done
+                 for t in xz dbus nspr sqlite nss libcups python git libjpeg-turbo freetype linux pipewire polkit harfbuzz polkit-kde-agent openssh libx11 libxrender libxi libxtst libxpm libfontenc libxfont2 xorg-server xwayland ffmpeg kcoreaddons konsole dolphin; do grep -qx "$t" $K/usr/share/atasos-guncelleme/temel.list || { echo "  temel.list: $t YOK <<<"; H=1; }; done
                  [ "$(grep -nx nspr $K/usr/share/atasos-guncelleme/temel.list | cut -d: -f1)" -lt "$(grep -nx nss $K/usr/share/atasos-guncelleme/temel.list | cut -d: -f1)" ] \
                      && echo "  temel.list: 6. parti var (nspr/sqlite nss'ten once)" || { echo "  temel.list: sira yanlis <<<"; H=1; } ;;
         fastfetch) v=$(cr fastfetch --version 2>&1 | head -1); echo "  fastfetch: $v"; grep -q "2\.71\.0" <<< "$v" || H=1

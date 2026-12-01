@@ -1,0 +1,41 @@
+# atasOS tarifi: Konsole 24.12.3 (KDE Gear; v38'de ayni surum) + CVE-2025-49091 guvenlik yamasi (18. parti).
+# telnet:// (ve benzeri) adres isleyicisi: telnet yoksa Konsole bash'e duser ve URL'yi ARGUMAN olarak verirdi ->
+# kotu niyetli bir baglantiyla keyfi kod calistirma (KDE advisory 20250609-1, Critical). Yama: upstream 39ffddb77763
+# (+2 satir: program bulunamazsa argumanlar temizlenir). Surum DEGISMEZ; ayni dosyalarin yamali hali.
+# Derleme sonu: yol (paketteki her dosya sistemde zaten var), ABI (libkonsoleprivate/libkonsoleapp), surum.
+# Gercek davranis 82 duman testinde: offscreen Konsole, var olmayan programla '-c touch ...' -> dosya OLUSMAMALI.
+name=konsole
+version=24.12.3
+release=1
+description="Konsole 24.12.3 + CVE-2025-49091 (telnet:// ile kod calistirma) yamasi"
+depends=()
+source=(konsole-24.12.3.tar.xz konsole-CVE-2025-49091.patch)
+
+yol_denetle() {
+    local yeni
+    yeni=$(cd "$pkgdir" && find . ! -type d | sed 's|^\.||' | while read -r f; do [ -e "$f" ] || [ -L "$f" ] || echo "$f"; done)
+    [ -z "$yeni" ] || { echo "sistemde OLMAYAN yol(lar) (yanlis kurulum dizini?):"; echo "$yeni" | head -20; exit 1; }
+    echo "yol: paketteki $(cd "$pkgdir" && find . ! -type d | wc -l) yolun hepsi sistemde zaten var"
+}
+abi_denetle() {
+    local LC_ALL=C eski yeni eksik
+    eski=$(readlink -f "/usr/lib64/$1"); yeni=$(readlink -f "$pkgdir/usr/lib64/$1")
+    [ -f "$yeni" ] && [ -f "$eski" ] || { echo "ABI: $1 bulunamadi (eski: $eski yeni: $yeni)"; exit 1; }
+    eksik=$(comm -23 <(nm -D --defined-only "$eski" | awk '{print $3}' | sort -u) <(nm -D --defined-only "$yeni" | awk '{print $3}' | sort -u))
+    [ -z "$eksik" ] || { echo "ABI: yeni $1 su sembolleri vermiyor:"; echo "$eksik" | head; exit 1; }
+    echo "ABI: $1 eski surumun tum sembollerini veriyor ($(nm -D --defined-only "$yeni" | wc -l) sembol)"
+}
+
+build() {
+    cd "$srcdir/konsole-24.12.3" || exit 1
+    patch -p1 < "$srcdir/konsole-CVE-2025-49091.patch" || { echo "yama uygulanamadi"; exit 1; }
+    [ "$(grep -c '_arguments.clear(); // ignore args if program is invalid' src/session/Session.cpp)" = 2 ] || { echo "yama kaynakta yok"; exit 1; }
+    cmake -S . -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBEXECDIR=libexec \
+        -DCMAKE_BUILD_TYPE=Release -DKDE_INSTALL_USE_QT_SYS_PATHS=ON -DBUILD_TESTING=OFF || exit 1
+    ninja -C build || exit 1
+    DESTDIR="$pkgdir" cmake --install build || exit 1
+    yol_denetle
+    # Konsole kutuphanelerinin SONAME'i tam surum (v38: libkonsoleprivate.so.24.12.3 -> SONAME ayni) -> adlariyla
+    for l in libkonsoleprivate.so.24.12.3 libkonsoleapp.so.24.12.3; do abi_denetle $l; done
+    ls "$pkgdir"/usr/lib64/libkonsoleprivate.so.24.12.3 "$pkgdir"/usr/bin/konsole >/dev/null || { echo "konsole/libkonsoleprivate 24.12.3 yok"; exit 1; }
+}

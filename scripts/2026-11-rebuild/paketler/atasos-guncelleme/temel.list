@@ -41,3 +41,6 @@ libxfont2
 xorg-server
 xwayland
 ffmpeg
+kcoreaddons
+konsole
+dolphin

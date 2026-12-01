@@ -1,0 +1,40 @@
+# atasOS tarifi: Dolphin 24.12.3 (KDE Gear; v38'de ayni surum) + CVE-2026-41525 guvenlik yamasi (18. parti).
+# org.freedesktop.FileManager1.ShowFolders'a klasor yerine DOSYA verilince Dolphin onu "etkinlestiriyordu" (calistir/ac):
+# Flatpak/AppArmor sinirindan kacis (KDE advisory 20260427-2, Medium). Yama: upstream 42f099a5ba10 (dosya verilirse
+# ust klasor acilir). Surum DEGISMEZ; ayni dosyalarin yamali hali. (KShell acigi ayri: kcoreaddons paketinde.)
+# Derleme sonu: yol (paketteki her dosya sistemde zaten var), ABI (libdolphinprivate.so.6, libdolphinvcs.so.6), surum.
+name=dolphin
+version=24.12.3
+release=1
+description="Dolphin 24.12.3 + CVE-2026-41525 (ShowFolders ile sandbox kacisi) yamasi"
+depends=()
+source=(dolphin-24.12.3.tar.xz dolphin-CVE-2026-41525.patch)
+
+yol_denetle() {
+    local yeni
+    yeni=$(cd "$pkgdir" && find . ! -type d | sed 's|^\.||' | while read -r f; do [ -e "$f" ] || [ -L "$f" ] || echo "$f"; done)
+    [ -z "$yeni" ] || { echo "sistemde OLMAYAN yol(lar) (yanlis kurulum dizini?):"; echo "$yeni" | head -20; exit 1; }
+    echo "yol: paketteki $(cd "$pkgdir" && find . ! -type d | wc -l) yolun hepsi sistemde zaten var"
+}
+abi_denetle() {
+    local LC_ALL=C eski yeni eksik
+    eski=$(readlink -f "/usr/lib64/$1"); yeni=$(readlink -f "$pkgdir/usr/lib64/$1")
+    [ -f "$yeni" ] && [ -f "$eski" ] || { echo "ABI: $1 bulunamadi (eski: $eski yeni: $yeni)"; exit 1; }
+    eksik=$(comm -23 <(nm -D --defined-only "$eski" | awk '{print $3}' | sort -u) <(nm -D --defined-only "$yeni" | awk '{print $3}' | sort -u))
+    [ -z "$eksik" ] || { echo "ABI: yeni $1 su sembolleri vermiyor:"; echo "$eksik" | head; exit 1; }
+    echo "ABI: $1 eski surumun tum sembollerini veriyor ($(nm -D --defined-only "$yeni" | wc -l) sembol)"
+}
+
+build() {
+    cd "$srcdir/dolphin-24.12.3" || exit 1
+    patch -p1 < "$srcdir/dolphin-CVE-2026-41525.patch" || { echo "yama uygulanamadi"; exit 1; }
+    grep -q 'setUrl(KIO::upUrl(item.url()));' src/dolphinviewcontainer.cpp || { echo "yama kaynakta yok"; exit 1; }
+    cmake -S . -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBEXECDIR=libexec \
+        -DCMAKE_BUILD_TYPE=Release -DKDE_INSTALL_USE_QT_SYS_PATHS=ON -DBUILD_TESTING=OFF || exit 1
+    ninja -C build || exit 1
+    DESTDIR="$pkgdir" cmake --install build || exit 1
+    yol_denetle
+    abi_denetle libdolphinprivate.so.6
+    abi_denetle libdolphinvcs.so.6
+    [ -e "$pkgdir/usr/lib64/libdolphinprivate.so.24.12.3" ] && [ -x "$pkgdir/usr/bin/dolphin" ] || { echo "dolphin/libdolphinprivate 24.12.3 yok"; exit 1; }
+}

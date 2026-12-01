@@ -1,0 +1,46 @@
+# atasOS tarifi: KCoreAddons 6.13.0 (KDE Frameworks; v38'de ayni surum) + CVE-2026-41526 guvenlik yamasi (18. parti).
+# KShell::quoteArg() kontrol karakterlerini (\x01 ...) birakiyordu: Dolphin/Kate gomulu terminaline gonderilen,
+# tek tirnak icine alinmis "guvenli" metin bu karakterlerle tirnaktan kacip kabuk komutu calistirabiliyordu
+# (KDE advisory 20260427-1, Major). Yama: upstream 6153c9ae025f'in 6.13'e uyarlamasi (kutuphane degisikligi birebir).
+# Surum DEGISMEZ (6.13.0); ayni dosyalarin yamali hali. KF 6.25'e gecis Qt/KF yukseltmesi ister -> ayri buyuk is.
+# Derleme sonu denetimleri:
+#   - kshelltest (yamayla gelen kontrol karakteri testleri dahil) GECMELI
+#   - yol: paketteki HER dosya sistemde (v38/p5) zaten olmali -> yanlis yere kurulum yok
+#   - ABI: libKF6CoreAddons.so.6'nin eski tum disa acik sembolleri yenisinde
+name=kcoreaddons
+version=6.13.0
+release=1
+description="KDE Frameworks KCoreAddons 6.13.0 + CVE-2026-41526 (KShell komut enjeksiyonu) yamasi"
+depends=()
+source=(kcoreaddons-6.13.0.tar.xz kcoreaddons-6.13.0-CVE-2026-41526.patch)
+
+yol_denetle() {   # paketteki her dosya/baglanti sistemde zaten var olmali (ayni surumun yerine gecer)
+    local yeni
+    yeni=$(cd "$pkgdir" && find . ! -type d | sed 's|^\.||' | while read -r f; do [ -e "$f" ] || [ -L "$f" ] || echo "$f"; done)
+    [ -z "$yeni" ] || { echo "sistemde OLMAYAN yol(lar) (yanlis kurulum dizini?):"; echo "$yeni" | head -20; exit 1; }
+    echo "yol: paketteki $(cd "$pkgdir" && find . ! -type d | wc -l) yolun hepsi sistemde zaten var"
+}
+abi_denetle() {   # $1 = /usr/lib64 altindaki soname
+    local LC_ALL=C eski yeni eksik
+    eski=$(readlink -f "/usr/lib64/$1"); yeni=$(readlink -f "$pkgdir/usr/lib64/$1")
+    [ -f "$yeni" ] && [ -f "$eski" ] || { echo "ABI: $1 bulunamadi (eski: $eski yeni: $yeni)"; exit 1; }
+    eksik=$(comm -23 <(nm -D --defined-only "$eski" | awk '{print $3}' | sort -u) <(nm -D --defined-only "$yeni" | awk '{print $3}' | sort -u))
+    [ -z "$eksik" ] || { echo "ABI: yeni $1 su sembolleri vermiyor:"; echo "$eksik" | head; exit 1; }
+    echo "ABI: $1 eski surumun tum sembollerini veriyor ($(nm -D --defined-only "$yeni" | wc -l) sembol)"
+}
+
+build() {
+    cd "$srcdir/kcoreaddons-6.13.0" || exit 1
+    patch -p1 < "$srcdir/kcoreaddons-6.13.0-CVE-2026-41526.patch" || { echo "yama uygulanamadi"; exit 1; }
+    grep -q 'Other_Control' src/lib/util/kshell_unix.cpp || { echo "yama kaynakta yok"; exit 1; }
+    cmake -S . -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBEXECDIR=libexec \
+        -DCMAKE_BUILD_TYPE=Release -DKDE_INSTALL_USE_QT_SYS_PATHS=ON -DBUILD_TESTING=ON -DBUILD_QCH=OFF || exit 1
+    ninja -C build || exit 1
+    # yalniz KShell testi: yamanin kendi testleri (\x01, \x02, \x7f, emoji, Japonca) + splitJoin
+    (cd build && QT_QPA_PLATFORM=offscreen ctest --output-on-failure -R '^kshelltest$') || { echo "kshelltest BASARISIZ"; exit 1; }
+    (cd build && ctest -N -R '^kshelltest$' | grep -q 'Total Tests: 1') || { echo "kshelltest bulunamadi"; exit 1; }
+    DESTDIR="$pkgdir" cmake --install build || exit 1
+    yol_denetle
+    abi_denetle libKF6CoreAddons.so.6
+    grep -q 'PACKAGE_VERSION "6.13.0"' "$pkgdir/usr/lib64/cmake/KF6CoreAddons/KF6CoreAddonsConfigVersion.cmake" || { echo "surum 6.13.0 degil"; exit 1; }
+}
