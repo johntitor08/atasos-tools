@@ -1,6 +1,7 @@
 # atasOS temel paketleri: ISO'dan gelen ama atspkg'ye kayitli olmayan yazilim.
 # atasos-guncelle bunlari depoda varsa ilk kez kurar; sonra 'atspkg yukselt' gunceller.
 # 1.11: polkit-kde-agent ISO'da hic yoktu; buradan ilk kez kurulur (grafik parola penceresi).
+# 1.16: upower ISO'da hic yoktu; buradan ilk kez kurulur (Plasma pil gostergesi).
 openssl
 curl
 sudo
@@ -44,3 +45,4 @@ ffmpeg
 kcoreaddons
 konsole
 dolphin
+upower

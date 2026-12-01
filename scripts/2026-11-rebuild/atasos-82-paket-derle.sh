@@ -21,7 +21,7 @@ KN=/veri/atasos-iso/kanal
 LOG=$P/derleme-$(date +%Y%m%d-%H%M).log
 PAKETLER=("$@"); [ ${#PAKETLER[@]} -gt 0 ] || PAKETLER=(openssl curl sudo)
 # bagimlilik sirasi: her paket derlenir derlenmez gecici katmana kurulur, sonrakiler ona karsi derlenir (nss -> nspr+sqlite)
-SIRA=(openssl curl sudo expat zlib xz dbus libxml2 libxslt libpng libarchive libtasn1 gnutls glib nspr sqlite nss libcups python git libjpeg-turbo freetype harfbuzz libx11 libxrender libxi libxtst libxpm libfontenc libxfont2 xorg-server xwayland ffmpeg pipewire polkit polkit-kde-agent kcoreaddons konsole dolphin openssh linux atasos-xdg-open xdg-desktop-portal xdg-desktop-portal-kde fastfetch atasos-masaustu atasos-guncelleme)
+SIRA=(openssl curl sudo expat zlib xz dbus libxml2 libxslt libpng libarchive libtasn1 gnutls glib nspr sqlite nss libcups python git libjpeg-turbo freetype harfbuzz libx11 libxrender libxi libxtst libxpm libfontenc libxfont2 xorg-server xwayland ffmpeg pipewire polkit polkit-kde-agent upower kcoreaddons konsole dolphin openssh linux atasos-xdg-open xdg-desktop-portal xdg-desktop-portal-kde fastfetch atasos-masaustu atasos-guncelleme)
 S2=(); for s in "${SIRA[@]}"; do for p in "${PAKETLER[@]}"; do [ "$p" = "$s" ] && S2+=("$p"); done; done
 for p in "${PAKETLER[@]}"; do [[ " ${SIRA[*]} " == *" $p "* ]] || S2+=("$p"); done
 PAKETLER=("${S2[@]}")
@@ -161,6 +161,12 @@ for p in "${PAKETLER[@]}"; do
         polkit) for y in usr/bin/pkexec usr/lib/polkit-1/polkit-agent-helper-1; do
                     grep -qE "^-rwsr-xr-x .* (\./)?$y$" <<< "$L" && echo "  polkit: $y setuid root" || { echo "  polkit: $y setuid DEGIL <<<"; H=1; }; done
                 grep -qE " (\./)?etc/" <<< "$L" && { echo "  polkit: /etc pakette (atasOS kurallari ezilirdi) <<<"; H=1; } || echo "  polkit: /etc pakette yok (atasOS kurallari korunur)" ;;
+        # upower (20. parti, yeni paket): setuid YOK; /etc altinda yalniz kendi UPower.conf'u; kancada hwdb + chroot algisi
+        upower) grep -qE '^-..s|^-.....s' <<< "$L" && { echo "  upower: setuid/setgid dosya <<<"; H=1; } || echo "  upower: setuid yok"
+                e=$(grep -oE " (\./)?etc/[^ ]*$" <<< "$L" | sed 's|^ ||; s|^\./||' | grep -v '/$' | grep -vxE 'etc/UPower/UPower\.conf|etc/UPower/UPower\.conf\.d/README\.md')
+                [ -z "$e" ] && echo "  upower: /etc'de yalniz UPower.conf (+ UPower.conf.d/README.md)" || { echo "  upower: /etc'ye beklenmeyen dosya <<<"; echo "$e" | sed 's/^/      /'; H=1; }
+                k=$(tar -xOf "$F" .INSTALL 2>/dev/null); grep -q 'systemd-hwdb update' <<< "$k" && grep -q '^chroot_ici()' <<< "$k" \
+                    && echo "  upower: kanca var (hwdb + chroot algisi)" || { echo "  upower: kanca eksik <<<"; H=1; } ;;
         linux) KR=$(tar -tf "$F" | sed -n 's|^\(\./\)\{0,1\}boot/vmlinuz-||p' | head -1)
                for y in boot/vmlinuz-$KR boot/config-$KR boot/System.map-$KR usr/lib/modules/$KR/modules.dep usr/lib/modules/$KR/modules.builtin; do
                    grep -qE " (\./)?$y$" <<< "$L" || { echo "  linux: $y YOK <<<"; H=1; }; done
@@ -378,6 +384,39 @@ g++ -std=c++17 -fPIC $d/t.cpp -I/usr/include -I/usr/include/QtCore -I/usr/includ
                  echo "  libcups.so.2 yuklenip sembol bulundu: $c"; [ "$c" = ok ] || H=1
                  c=$(cr sh -c 'strings /usr/lib/libcups.so.2 | grep -m1 -o "CUPS/2\.4\.[0-9]*"'); echo "  libcups surumu: $c"; [ "$c" = CUPS/2.4.20 ] || H=1 ;;
         atasos-xdg-open) cr sh -n /usr/bin/xdg-open && [ -x $K/usr/bin/xdg-open ] && echo "  xdg-open: calistirilabilir, sozdizimi tamam" || { echo "  xdg-open sorunlu <<<"; H=1; } ;;
+        # upower: GERCEK pil denemesi. /sys Kubuntu'nunki (bind) -> katmanda ozel bir test D-Bus'i (etkinlestirme yok, yalniz bu
+        # katmanin /run'inda), upowerd onu kullanir; cekirdegin gordugu her pil UPower'da da gorunmeli + DisplayDevice yuzdesi.
+        # (upower istemcisi veri yolu yokken surum bile yazmiyor -> surumler test D-Bus'i acikken alinir)
+        upower) b=$(bash -c '. "$1"; echo "$version"' _ $P/tarifler/upower/tarif)
+                cat > $K/tmp/upower-deneme.sh <<'USH'
+export LC_ALL=C
+mkdir -p /run/dbus; rm -f /run/dbus/system_bus_socket
+cat > /tmp/up-bus.conf <<'EOF'
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig><type>system</type><listen>unix:path=/run/dbus/system_bus_socket</listen><auth>EXTERNAL</auth>
+<policy context="default"><allow user="*"/><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>
+EOF
+dbus-daemon --config-file=/tmp/up-bus.conf --nofork --nopidfile > /tmp/up-bus.log 2>&1 & b=$!
+for i in $(seq 25); do [ -S /run/dbus/system_bus_socket ] && break; sleep 0.2; done
+[ -S /run/dbus/system_bus_socket ] || { echo "test D-Bus ACILMADI"; tail -n 3 /tmp/up-bus.log; kill $b 2>/dev/null; exit 1; }
+/usr/libexec/upowerd -v > /tmp/upowerd.log 2>&1 & u=$!
+for i in $(seq 50); do upower -e 2>/dev/null | grep -q DisplayDevice && break; sleep 0.2; done
+echo "aygitlar: $(upower -e 2>/dev/null | sed 's|.*/devices/||' | tr '\n' ' ')"
+echo "istemci: $(upower --version 2>/dev/null | grep -i client)"
+echo "daemon: $(upower --version 2>/dev/null | grep -i daemon)"
+echo "yuzde: $(upower -i /org/freedesktop/UPower/devices/DisplayDevice 2>/dev/null | awk '/percentage:/{print $2}')"
+kill $u 2>/dev/null; wait $u 2>/dev/null; kill $b 2>/dev/null; wait $b 2>/dev/null
+[ -s /tmp/upowerd.log ] && grep -iE 'critical|error|fail' /tmp/upowerd.log | grep -viE 'logind|login1|inhibit' | sed 's/\x1b\[[0-9;]*m//g' | head -n 3 | sed 's/^/upowerd (bilgi): /'
+USH
+                c=$(cr timeout 60 bash /tmp/upower-deneme.sh 2>&1); echo "$c" | sed 's/^/  upower: /'
+                ns=$(cr sh -c 'n=0; for d in /sys/class/power_supply/*; do [ "$(cat $d/type 2>/dev/null)" = Battery ] && [ "$(cat $d/scope 2>/dev/null)" != Device ] && n=$((n+1)); done; echo $n')
+                nu=$(grep '^aygitlar:' <<< "$c" | grep -o 'battery_[^ ]*' | wc -l)
+                echo "  upower: cekirdekte $ns pil (sistem), UPower'da $nu pil (Kubuntu'nun /sys'i)"
+                grep -q '^aygitlar: .*DisplayDevice' <<< "$c" && grep -q "^daemon: .* $b\$" <<< "$c" && grep -q "^istemci: .* $b\$" <<< "$c" || { echo "  upower: hizmet test D-Bus'inda calismadi <<<"; H=1; }
+                [ "$nu" -ge "$ns" ] || { echo "  upower: cekirdegin gordugu pil UPower'da YOK <<<"; H=1; }
+                [ "$ns" -eq 0 ] || grep -qE '^yuzde: [0-9]' <<< "$c" || { echo "  upower: pil yuzdesi okunamadi <<<"; H=1; }
+                for f in /usr/lib/systemd/system/upower.service /usr/share/dbus-1/system-services/org.freedesktop.UPower.service /var/lib/upower; do [ -e $K$f ] || { echo "  upower: $f YOK <<<"; H=1; }; done
+                grep -q 'chroot icinde: upower' $P/tarifler/upower/kurulum.log && echo "  kanca: derleme katmaninda calisan sisteme dokunmadi" || { echo "  upower kancasi calisan sisteme dokunmus olabilir <<<"; H=1; } ;;
         xdg-desktop-portal) cr /usr/libexec/xdg-desktop-portal --help >/dev/null 2>&1 && echo "  xdg-desktop-portal: calisiyor (--help)" || { echo "  xdg-desktop-portal calismiyor <<<"; H=1; }
                  for f in /usr/share/dbus-1/services/org.freedesktop.portal.Desktop.service /usr/lib/systemd/user/xdg-desktop-portal.service; do [ -e $K$f ] && echo "  portal: $f var" || { echo "  portal: $f YOK <<<"; H=1; }; done ;;
         atasos-masaustu) for f in /usr/share/plasma/look-and-feel/org.atasos.masaustu/contents/layouts/org.kde.plasma.desktop-layout.js \
@@ -419,7 +458,7 @@ g++ -std=c++17 -fPIC $d/t.cpp -I/usr/include -I/usr/include/QtCore -I/usr/includ
                  grep -q 'atasos-firefox-guncelle --en-yeni' $K/usr/bin/atasos-guncelleme-denetle && grep -q '/usr/bin/atasos-firefox-guncelle; rc' $K/usr/bin/atasos-guncelle \
                      && echo "  bildirim + Sistemi Guncelle Firefox'u da denetliyor" || { echo "  Firefox adimi eksik <<<"; H=1; }
                  c=$(cr /usr/bin/atasos-firefox-guncelle --en-yeni 2>&1); echo "  Firefox (kurulu en-yeni): ${c:-/opt/firefox yok ya da Mozillaya ulasilamadi (bilgi)}"
-                 for t in xz dbus nspr sqlite nss libcups python git libjpeg-turbo freetype linux pipewire polkit harfbuzz polkit-kde-agent openssh libx11 libxrender libxi libxtst libxpm libfontenc libxfont2 xorg-server xwayland ffmpeg kcoreaddons konsole dolphin; do grep -qx "$t" $K/usr/share/atasos-guncelleme/temel.list || { echo "  temel.list: $t YOK <<<"; H=1; }; done
+                 for t in xz dbus nspr sqlite nss libcups python git libjpeg-turbo freetype linux pipewire polkit harfbuzz polkit-kde-agent openssh libx11 libxrender libxi libxtst libxpm libfontenc libxfont2 xorg-server xwayland ffmpeg kcoreaddons konsole dolphin upower; do grep -qx "$t" $K/usr/share/atasos-guncelleme/temel.list || { echo "  temel.list: $t YOK <<<"; H=1; }; done
                  [ "$(grep -nx nspr $K/usr/share/atasos-guncelleme/temel.list | cut -d: -f1)" -lt "$(grep -nx nss $K/usr/share/atasos-guncelleme/temel.list | cut -d: -f1)" ] \
                      && echo "  temel.list: 6. parti var (nspr/sqlite nss'ten once)" || { echo "  temel.list: sira yanlis <<<"; H=1; } ;;
         fastfetch) v=$(cr fastfetch --version 2>&1 | head -1); echo "  fastfetch: $v"; grep -q "2\.71\.0" <<< "$v" || H=1

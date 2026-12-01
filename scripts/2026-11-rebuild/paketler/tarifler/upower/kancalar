@@ -1,0 +1,24 @@
+# upower kurulum kancasi.
+# Her yerde (chroot dahil; yalniz HEDEF sistemin dosyalarina yazar): gecmis dizini + udev hwdb'yi yeniden uret
+# (95-upower-hid.hwdb / 60-upower-battery.hwdb -> /etc/udev/hwdb.bin). Calisan sistemde (chroot DEGIL, 82 katmani DEGIL):
+# systemd/udev yeni dosyalari okusun, pil aygitlari yeniden duyurulsun, hizmet baslasin (Plasma'nin pili gormesi icin
+# oturum yeniden acilmali: Solid UPower'i oturum basinda arar).
+chroot_ici() {
+    local a b
+    a=$(stat -c %d:%i / 2>/dev/null); b=$(stat -c %d:%i /proc/1/root/. 2>/dev/null) || return 0
+    [ "$a" != "$b" ]
+}
+kurulum_sonrasi() {
+    ldconfig 2>/dev/null
+    install -d -m 755 /var/lib/upower
+    command -v systemd-hwdb >/dev/null && systemd-hwdb update 2>/dev/null
+    if [ -e /run/atasos-82-katman ] || chroot_ici; then
+        echo "chroot icinde: upower hizmeti bu sistemin KENDI acilisinda D-Bus ile baslar (calisan sisteme dokunulmadi)"
+    elif [ -d /run/systemd/system ]; then
+        systemctl daemon-reload 2>/dev/null
+        udevadm control --reload 2>/dev/null
+        udevadm trigger --action=change --subsystem-match=power_supply 2>/dev/null
+        systemctl start upower.service 2>/dev/null && echo "upower baslatildi; pil gostergesi icin oturumu kapatip acin"
+    fi
+    true
+}

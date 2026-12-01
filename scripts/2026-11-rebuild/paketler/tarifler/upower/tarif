@@ -1,0 +1,44 @@
+# atasOS tarifi: UPower 1.91.5 (guc aygitlari: pil, AC adaptoru, UPS, klavye isigi). atasOS'ta HIC YOKTU -> yeni paket (20. parti).
+# Sorun: Plasma'nin pil uygulamacigi ve PowerDevil pil bilgisini cekirdekten (/sys/class/power_supply) DEGIL, D-Bus'ta
+# org.freedesktop.UPower'dan (KF6 Solid'in UPower arka ucu) alir. Cekirdek suruculeri (ACPI_BATTERY/AC=y) vardi ama UPower
+# olmadigi icin sistem tepsisinde pil HIC gorunmuyordu; dusuk pil uyarisi / kritik pilde uyku da calismiyordu.
+# Baslatma: D-Bus etkinlestirme (org.freedesktop.UPower.service -> SystemdService=upower.service); 'enable' gerekmez.
+# Bagimliliklar v38'de var: glib 2.82, libgudev, libudev/udev.pc, polkit-gobject-1, meson. iOS (libimobiledevice) YOK -> kapali.
+# Kapali: man/gtk-doc (docbook-xsl yok), introspection (KDE kullanmaz), kurulu testler.
+name=upower
+version=1.91.5
+release=1
+description="UPower 1.91.5 - pil/AC guc aygitlari hizmeti (Plasma pil gostergesi icin)"
+depends=()
+source=(upower-v1.91.5.tar.bz2)
+
+build() {
+    cd "$srcdir/upower-v1.91.5" || exit 1
+    export PKG_CONFIG_PATH=/usr/lib64/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig
+    meson setup build --prefix=/usr --libexecdir=libexec --sysconfdir=/etc --localstatedir=/var --buildtype=release \
+        -Dman=false -Dgtk-doc=false -Dintrospection=disabled -Didevice=disabled -Dpolkit=enabled -Dos_backend=linux \
+        -Dinstalled_tests=false -Dzshcompletiondir=no \
+        -Dudevrulesdir=/usr/lib/udev/rules.d -Dudevhwdbdir=/usr/lib/udev/hwdb.d \
+        -Dsystemdsystemunitdir=/usr/lib/systemd/system || exit 1
+    ninja -C build || exit 1
+    DESTDIR="$pkgdir" meson install -C build || exit 1
+
+    # yerlesim: v38 yollari (yanlis dizine kurulum -> hizmet bulunamaz)
+    # (UPower.conf.d/README.md da gelir: upstream belgesi, ayar degil)
+    for f in usr/libexec/upowerd usr/bin/upower usr/lib/systemd/system/upower.service \
+             usr/share/dbus-1/system-services/org.freedesktop.UPower.service usr/share/dbus-1/system.d/org.freedesktop.UPower.conf \
+             usr/lib/udev/rules.d/95-upower-hid.rules usr/lib/udev/hwdb.d/95-upower-hid.hwdb etc/UPower/UPower.conf; do
+        [ -e "$pkgdir/$f" ] || { echo "$f pakette yok"; find "$pkgdir" ! -type d | sed "s|$pkgdir||"; exit 1; }
+    done
+    [ -d "$pkgdir/var/lib/upower" ] || { echo "var/lib/upower (gecmis dizini) pakette yok"; exit 1; }
+    ls "$pkgdir"/usr/lib*/libupower-glib.so.3 >/dev/null 2>&1 || { echo "libupower-glib.so.3 yok"; exit 1; }
+    grep -q '^ExecStart=/usr/libexec/upowerd$' "$pkgdir/usr/lib/systemd/system/upower.service" || { echo "servis ExecStart yolu yanlis"; exit 1; }
+    grep -q '^SystemdService=upower.service$' "$pkgdir/usr/share/dbus-1/system-services/org.freedesktop.UPower.service" || { echo "D-Bus etkinlestirme systemd'ye bagli degil"; exit 1; }
+    readelf -d "$pkgdir/usr/libexec/upowerd" | grep -q 'NEEDED.*libgudev-1.0' || { echo "upowerd libgudev'e bagli degil (linux arka ucu yok?)"; exit 1; }
+    readelf -d "$pkgdir/usr/libexec/upowerd" | grep -q 'NEEDED.*libpolkit-gobject-1' || { echo "upowerd polkit'e bagli degil"; exit 1; }
+    grep -q "^#define PACKAGE_VERSION \"1.91.5\"" build/config.h || { echo "surum 1.91.5 degil"; exit 1; }
+    # v38/p5'te zaten olan bir dosyayi EZMEMELI (yeni paket; ortak dosya 82'de ayrica denetlenir)
+    ez=$(cd "$pkgdir" && find . ! -type d | sed 's|^\.||' | while read -r f; do [ -e "$f" ] && echo "$f"; done)
+    [ -z "$ez" ] || { echo "sistemde ZATEN olan dosya(lar) ezilirdi:"; echo "$ez" | head; exit 1; }
+    echo "upower: $(find "$pkgdir" ! -type d | wc -l) dosya, hepsi yeni; upowerd + D-Bus/systemd etkinlestirme + udev kurallari tamam"
+}
