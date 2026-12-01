@@ -2,7 +2,7 @@
 # gnutls 3.8.14 gomulu kopyayi kaldirdi ve sistem libtasn1'i istiyor. Yeni kutuphane (libtasn1.so.6), uzerine yazilan dosya yok.
 name=libtasn1
 version=4.21.0
-release=2
+release=3
 description="libtasn1 ASN.1 kutuphanesi (GnuTLS bagimliligi)"
 depends=()
 source=(libtasn1-4.21.0.tar.gz)

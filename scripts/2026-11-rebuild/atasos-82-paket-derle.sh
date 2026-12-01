@@ -198,6 +198,12 @@ info_dizin_denetle() {
     grep -q "^usr/share/info/dir$" $K/var/lib/atspkg/db/$p/files 2>/dev/null && { echo "  $p: info/dir hala paket kaydinda <<<"; H=1; }
     echo "  $p: info dizini yeniden uretildi: ${n:-0} girdi (GnuTLS/libtasn1/libc/coreutils basliklari: ${c:-0})"
     [ "${n:-0}" -ge 100 ] && [ "${c:-0}" -ge 3 ] || H=1
+    # release 3: kancada ldconfig (release 2'de yanlislikla dusmustu) + kurulumdan sonra ld.so.cache'te kutuphane var
+    tar -xOf "${DOSYA[$p]}" .INSTALL 2>/dev/null | grep -qE '^[[:space:]]*ldconfig' && echo "  $p: kancada ldconfig var" || { echo "  $p: kancada ldconfig YOK <<<"; H=1; }
+    case $p in gnutls) l=libgnutls.so.30;; *) l=libtasn1.so.6;; esac
+    # grep -c (sonuna kadar okur): 'set -o pipefail' altinda grep -q erken cikinca ldconfig SIGPIPE alir -> eslesse de "basarisiz"
+    n=$(cr ldconfig -p 2>/dev/null | grep -c "^[[:space:]]$l ")
+    [ "${n:-0}" -ge 1 ] && echo "  $p: ld.so.cache'te $l var ($n kayit)" || { echo "  $p: ld.so.cache'te $l YOK <<<"; H=1; }
 }
 for p in "${PAKETLER[@]}"; do
     case $p in

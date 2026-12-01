@@ -3,7 +3,7 @@
 # ozdes kopya (OpenSSL gibi): paket ikisini de gunceller. /etc/gnutls/config'e dokunulmaz.
 name=gnutls
 version=3.8.14
-release=2
+release=3
 description="GnuTLS TLS kutuphanesi - guvenlik guncellemesi"
 depends=(libtasn1)
 source=(gnutls-3.8.14.tar.xz)

@@ -1,7 +1,10 @@
 # kurulum kancasi (release 2): /usr/share/info/dir pakete GIRMEZ (gnutls ve libtasn1 ikisi de kendi KISMI dizinini kuruyordu;
 # son kurulan, v38'in tam info dizinini ezerdi). 1. surumleri kurulu sistemlerde atspkg yukseltmede artik pakette olmayan dir'i
 # SILER -> burada sistemdeki TUM info dosyalarindan yeniden uretilir (LFS usulu; bozulmus dizini de onarir).
+# release 3: ldconfig GERI (release 1'in kancasi yalniz 'ldconfig' idi; release 2'de info kancasi yazilirken yanlislikla
+# dusmustu). Kutuphaneler /usr/lib + /usr/lib64'te (varsayilan arama yolu) oldugundan etkisi yoktu; ld.so.cache yine guncel olsun.
 kurulum_sonrasi() {
+    ldconfig 2>/dev/null
     d=/usr/share/info
     command -v install-info >/dev/null 2>&1 && [ -d "$d" ] || return 0
     rm -f "$d/dir.atasos-yeni"
