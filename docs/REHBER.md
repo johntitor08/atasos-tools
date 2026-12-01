@@ -34,7 +34,7 @@ atasOS, sıfırdan derlenmiş bir Linux dağıtımıdır:
 - **Temel:** Linux From Scratch (LFS) 12.3 ve BLFS; paket yöneticisi olan bir
   dağıtımın üstüne kurulmamıştır, her paket kaynağından derlenmiştir.
 - **Masaüstü:** KDE Plasma 6 (X11 oturumu), Breeze Koyu tema ve atasOS mavisi.
-- **Çekirdek:** Linux 6.16.1-atas6 (kendi ayarlarıyla derlenmiş).
+- **Çekirdek:** Linux 6.18.65-atas9 (6.18 LTS, kendi ayarlarıyla derlenmiş; v38 ve öncesinde 6.16.1-atas6).
 - **Dil:** Türkçe arayüz, Türkçe Q klavye, saat dilimi İstanbul.
 - **Kurulum:** Calamares kurulum programıyla canlı ISO'dan.
 - **Uygulamalar:** Flatpak ve Flathub (Steam dahil).
@@ -50,7 +50,7 @@ Hem BIOS hem UEFI bilgisayarlarda açılır.
 | Disk | 12 GB boş alan (kurulu sistem ~8 GB) | 30 GB ve üstü |
 | USB bellek | 4 GB | |
 
-**Desteklenen donanım (çekirdek atas6):**
+**Desteklenen donanım (çekirdek atas9; atas6'dan beri aynı sürücüler):**
 
 - Ekran kartı: Intel (i915), AMD (amdgpu, radeon), NVIDIA (nouveau; NVIDIA'nın
   kendi sürücüsü yok). Sanal makineler: QEMU/KVM (virtio, bochs, qxl),
@@ -481,7 +481,10 @@ son bir onay ister.
 
 | Sürüm | Tarih | Değişiklikler |
 |---|---|---|
-| **v36** | 2026-11-17 | Yamalı Calamares: "Yanına kur" ile açılan bölüm 1 MiB sınırından başlar, çubuğun varsayılanı bölümdeki verinin altına inmez, "Diski sil" son onayında silinecek disk kırmızı uyarıyla yazılır, disk şifreleme seçeneği gizlendi (initramfs olmadığı için şifreli sistem açılmıyordu). Menüde **Firefox'u Güncelle**. atspkg 0.3.0: depo dizini imzalı olmak zorunda, indirmelerde TLS her zaman doğrulanır. Tek sistemli diskte GRUB menüsü gizli (Esc ile açılır). |
+| **v39** | 2026-12-01 | Güncelleme kanalındaki tüm paketler hazır kurulu (OpenSSL 3.5.9, curl 8.23.0, zlib 1.4, GnuTLS 3.8.14, NSS 3.134, SQLite 3.54.1, Python 3.13.18, Git 2.56.1, OpenSSH 10.6p2, FFmpeg 7.1.5, X.Org 21.1.26, PipeWire 1.2.8, polkit 128; Konsole, Dolphin ve KCoreAddons güvenlik yamaları). Çekirdek **6.18.65-atas9** (6.18 LTS; WireGuard/WARP desteği). Dizüstünde **pil göstergesi** (UPower). Grafik parola penceresi. Firefox 161. Kurulan sistem, elektrik kesintisi ya da donma gibi temiz olmayan bir kapanıştan sonra da açılır (kök bölüm okuma-yazma bağlanır). SysRq (REISUB) açık. |
+| v38 | 2026-11-19 | ISO'da hazır kullanıcı hesabı ve parola dosyası yedeği yok (canlı kullanıcı açılışta bellekte oluşturulur); canlı oturumda "Sistemi Güncelle" parolasız; %200 ölçekte Firefox yazı boyutu düzeltildi. |
+| v37 | 2026-11-18 | İmzalı güncelleme kanalından paketler hazır kurulu; menüde **Sistemi Güncelle**; Flatpak uygulamalarında KDE dosya seçici ve koyu tema (xdg-desktop-portal); Türkçe kullanıcı klasörleri; atasOS masaüstü (renkler, ortada yüzen panel, atasOS Başlat, hoş geldin penceresi). |
+| v36 | 2026-11-17 | Yamalı Calamares: "Yanına kur" ile açılan bölüm 1 MiB sınırından başlar, çubuğun varsayılanı bölümdeki verinin altına inmez, "Diski sil" son onayında silinecek disk kırmızı uyarıyla yazılır, disk şifreleme seçeneği gizlendi (initramfs olmadığı için şifreli sistem açılmıyordu). Menüde **Firefox'u Güncelle**. atspkg 0.3.0: depo dizini imzalı olmak zorunda, indirmelerde TLS her zaman doğrulanır. Tek sistemli diskte GRUB menüsü gizli (Esc ile açılır). |
 | v35 | 2026-11-14 | Kurulum, EFI bölümündeki başka bir sistemin yedek önyükleyicisinin (`EFI/BOOT/BOOTX64.EFI`, ör. Kubuntu'nun) üstüne yazmaz, yalnızca yoksa yazar; kurulan GRUB sistemi `root=PARTUUID=` ile açar (önceden aygıt adıyla, ör. `/dev/nvme0n1p4`; disk sırası değişince açılmazdı). Sanal NVMe diskte dört bölümleme seçeneğinin hepsiyle denendi. |
 | v34 | 2026-11-13 | Kurulumda boş parola kabul edilmez (v33 boş parolayla kurulan sisteme girilemiyordu); "Parolayı sormadan kendiliğinden oturum aç" seçeneği artık çalışır. |
 | v33 | 2026-11-08 | Flatpak 1.16.1 ve Flathub deposu (Steam Flatpak ile kurulur). |
@@ -491,4 +494,4 @@ son bir onay ister.
 | v29 | 2026-11-07 | Disk silinmesinin ardından yeniden kurulan sistemden ilk ISO. |
 | v13–v20 | 2026-07 – 2026-09 | İlk canlı ISO'lar ve Calamares kurulumu. |
 
-Yalnızca en son sürüm (v36) indirilebilir.
+İndirilebilen sürümler: v39 (en son) ve v38.
