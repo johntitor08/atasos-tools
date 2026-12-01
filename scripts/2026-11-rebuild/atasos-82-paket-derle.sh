@@ -208,8 +208,20 @@ for p in "${PAKETLER[@]}"; do
                  echo "  curl https://archive.org (TLS dogrulamali): $c"; [ "$c" = 200 ] || H=1 ;;
         expat)   v=$(cr xmlwf -v 2>&1 | head -1); echo "  expat: $v"; grep -q "expat_2.11.0" <<< "$v" || H=1
                  p=$(cr python3 -c 'import pyexpat; print(pyexpat.EXPAT_VERSION)' 2>&1); echo "  python pyexpat: $p (bilgi; python kendi expat'ini gomulu kullaniyor olabilir)" ;;
-        zlib)    p=$(cr python3 -c 'import zlib; print(zlib.ZLIB_RUNTIME_VERSION)' 2>&1); echo "  zlib (python calisma ani): $p"; [ "$p" = 1.3.2 ] || H=1
-                 c=$(cr sh -c 'echo atasos | gzip | gzip -d' 2>&1); echo "  gzip gidis-donus: $c"; [ "$c" = atasos ] || H=1 ;;
+        # zlib: GERCEK tuketiciler (GNU gzip kendi deflate'ini kullanir, zlib'i SINAMAZ): python zlib/gzip modulu (libz.so.1),
+        # curl'un bagli oldugu libz surumu, git nesne sikistirma (zlib) gidis-donusu
+        zlib)    b=$(bash -c '. "$1"; echo "$version"' _ $P/tarifler/zlib/tarif)
+                 p=$(cr python3 -c 'import zlib; print(zlib.ZLIB_RUNTIME_VERSION)' 2>&1); echo "  zlib (python calisma ani): $p (beklenen $b)"; [ "$p" = "$b" ] || H=1
+                 c=$(cr python3 -c '
+import zlib, gzip, os, hashlib
+v = os.urandom(1 << 20) + b"atasOS " * 200000          # rastgele + cok tekrarli veri
+ok = all(zlib.decompress(zlib.compress(v, l)) == v for l in (0, 1, 6, 9))
+d = zlib.decompressobj(); parcali = b"".join(d.decompress(c) for c in [zlib.compress(v)[i:i+4096] for i in range(0, len(zlib.compress(v)), 4096)]) + d.flush()
+ok = ok and parcali == v and gzip.decompress(gzip.compress(v)) == v
+ok = ok and zlib.crc32(v) == zlib.crc32(v[1000:], zlib.crc32(v[:1000])) and zlib.adler32(b"atasOS") == 0x085e024c   # parcali crc32 + bilinen adler32
+print("tamam" if ok else "HATA")' 2>&1 | tail -1); echo "  python zlib/gzip gidis-donus (seviye 0/1/6/9, parcali acma, crc32/adler32): $c"; [ "$c" = tamam ] || H=1
+                 c=$(cr curl -V 2>&1 | head -1 | grep -o ' zlib/[0-9.]*' | tr -d ' '); echo "  curl'un calisma anindaki zlib'i: ${c:-YOK}"; [ "$c" = "zlib/$b" ] || H=1
+                 c=$(cr sh -c 'd=$(mktemp -d); cd $d && git init -q && echo atasos-zlib > a && h=$(git hash-object -w a) && git cat-file -p $h; rm -rf $d' 2>&1); echo "  git nesne (zlib) gidis-donus: $c"; [ "$c" = atasos-zlib ] || H=1 ;;
         openssh) v=$(cr ssh -V 2>&1); echo "  openssh: $v"; grep -q "^OpenSSH_10.6p2" <<< "$v" || H=1
                  # gercek giris denemesi: gecici anahtarlarla 127.0.0.1:22022'de sshd, ssh ile baglan, komut calistir
                  c=$(cr sh -c 'd=$(mktemp -d) && ssh-keygen -q -t ed25519 -N "" -f $d/hk && ssh-keygen -q -t ed25519 -N "" -f $d/ik && cp $d/ik.pub $d/ak \

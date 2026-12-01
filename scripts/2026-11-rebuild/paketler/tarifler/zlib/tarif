@@ -1,15 +1,38 @@
-# atasOS tarifi: zlib (sikistirma kutuphanesi; v36'da 1.3.1). Ozgun: /usr/lib, libz.a da kurulu (silinmemis).
+# atasOS tarifi: zlib (sikistirma kutuphanesi; v36'da 1.3.1, kanalda 1.3.2). Ozgun: /usr/lib, libz.a da kurulu (silinmemis).
 # SONAME libz.so.1 degismez.
+# 1.4 (17. parti): 1.3.2'de gzwrite() tampon tasmasi (CVE-2026-85091; Arch 1.3.2'ye yamayla almisti) + infback9 (CVE-2026-4738)
+#   + deflate/inflate'te ~8 bellek guvenligi hatasi. Arch 6 Kas'tan beri 1.4'te (ek duzeltme gerekmedi), LFS gelistirme de 1.4.
+#   zlib neredeyse her seyin altinda (curl, libpng, python, git, Firefox, kmod ...) -> derleme sonunda:
+#   - make check (zlib'in kendi testleri)
+#   - ABI: eski libz.so.1'in tum disa acik sembolleri SURUM ETIKETLERIYLE (ZLIB_1.2.x ...) yenisinde olmali
+#   - NEEDED degismemeli (yalniz libc), zlib.pc / zlib.h surumu 1.4
 name=zlib
-version=1.3.2
+version=1.4
 release=1
-description="zlib sikistirma kutuphanesi - guvenlik guncellemesi"
+description="zlib sikistirma kutuphanesi - guvenlik guncellemesi (1.3.2 -> 1.4)"
 depends=()
-source=(zlib-1.3.2.tar.xz)
+source=(zlib-1.4.tar.xz)
 
 build() {
-    ./configure --prefix=/usr
-    make -j"$(nproc)"
-    make DESTDIR="$pkgdir" install
-    [ -f "$pkgdir/usr/lib/libz.so.1.3.2" ] || { echo "libz.so.1.3.2 /usr/lib altinda degil"; exit 1; }
+    ./configure --prefix=/usr || exit 1
+    make -j"$(nproc)" || exit 1
+    make check || { echo "zlib kendi testleri (make check) basarisiz"; exit 1; }
+    make DESTDIR="$pkgdir" install || exit 1
+
+    local LC_ALL=C eski yeni eksik ne ny
+    yeni=$(readlink -f "$pkgdir/usr/lib/libz.so.1"); eski=$(readlink -f /usr/lib/libz.so.1)
+    [ -f "$yeni" ] || { echo "yeni libz.so.1 yok (/usr/lib)"; exit 1; }
+    [ -f "$eski" ] || { echo "sistemde eski libz.so.1 yok (beklenmedik)"; exit 1; }
+    echo "kutuphane: ${yeni##*/} (eski: ${eski##*/})"
+    # sembol + surum etiketi (or. deflate@@ZLIB_1.2.0 ya da gzwrite@ZLIB_1.2.0): eski kumenin tamami yenide olmali
+    eksik=$(comm -23 <(nm -D --defined-only "$eski" | awk '{print $3}' | sort -u) <(nm -D --defined-only "$yeni" | awk '{print $3}' | sort -u))
+    [ -z "$eksik" ] || { echo "ABI: yeni libz su sembol/surumleri vermiyor:"; echo "$eksik" | head -20; exit 1; }
+    echo "ABI: eski libz.so.1'in tum sembolleri (surum etiketleriyle) yenisinde ($(nm -D --defined-only "$yeni" | wc -l) sembol)"
+    ne=$(readelf -d "$eski" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p' | sort | tr '\n' ' ')
+    ny=$(readelf -d "$yeni" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p' | sort | tr '\n' ' ')
+    [ "$ne" = "$ny" ] || { echo "NEEDED degisti: eski [$ne] yeni [$ny]"; exit 1; }
+    echo "NEEDED ayni: $ny"
+    grep -qx 'Version: 1.4' "$pkgdir/usr/lib/pkgconfig/zlib.pc" || { echo "zlib.pc surumu 1.4 degil"; exit 1; }
+    grep -q '^#define ZLIB_VERSION "1.4"' "$pkgdir/usr/include/zlib.h" || { echo "zlib.h surumu 1.4 degil"; exit 1; }
+    [ -f "$pkgdir/usr/lib/libz.a" ] || { echo "libz.a yok (1.3.2 paketindeki gibi kalmali)"; exit 1; }
 }
