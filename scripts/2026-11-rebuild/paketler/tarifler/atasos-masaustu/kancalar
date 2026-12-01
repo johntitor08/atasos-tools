@@ -1,6 +1,49 @@
+# Kanca bir chroot icinde mi (82 derleme katmani, 97'nin p4 kurulumu, Calamares ...)? chroot'ta cekirdek CALISAN SISTEMINKI
+# (orn. Kubuntu): sysctl onun ayarini degistirir, grub-mkconfig yanlis sistemi tarar. Kok dizin PID 1'in kokunden farkliysa
+# chroot'tur; /proc yoksa ya da okunamiyorsa da guvenli tarafta kalinir (chroot sayilir).
+chroot_ici() {
+    local a b
+    a=$(stat -c %d:%i / 2>/dev/null); b=$(stat -c %d:%i /proc/1/root/. 2>/dev/null) || return 0
+    [ "$a" != "$b" ]
+}
 kurulum_sonrasi() {
     command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 --noincremental >/dev/null 2>&1
     update-desktop-database -q /usr/share/applications 2>/dev/null
+    # 1.4: SysRq ayarini yeniden baslatmadan uygula. Herhangi bir chroot'ta ATLA (82 katmani, 97): cekirdek Kubuntu'yla ORTAK.
+    # (Ilk 1.4 derlemesinde yalniz 82 isareti denetleniyordu; 97 p4'e kurarken Kubuntu'nun kernel.sysrq'sunu 176->244 yapti.)
+    if chroot_ici; then
+        echo "chroot icinde: SysRq ve GRUB ayari bu sistemin KENDI acilisinda uygulanacak (calisan cekirdege dokunulmadi)"
+    elif [ ! -e /run/atasos-82-katman ] && [ -f /usr/lib/sysctl.d/60-atasos-sysrq.conf ]; then
+        sysctl -q -p /usr/lib/sysctl.d/60-atasos-sysrq.conf 2>/dev/null && echo "SysRq: kernel.sysrq = $(cat /proc/sys/kernel/sysrq) (REISUB acik)"
+    fi
+    kok_rw
     true
+}
+# 1.4: kok bolum cekirdekten 'rw' baglansin. atasOS'ta initramfs YOK; ISO kurulumlari GRUB'un 10_linux'u ile 'ro' aciliyor.
+# Temiz kapanmamis (elektrik kesintisi, donma, REISUB) ve orphan'li ext4 kok 'ro' baglanirken cekirdek gunlugu oynatir ama
+# 'Orphan file not empty on read-only fs' ile baglamayi REDDEDER -> kok baglanamaz, sistem ACILMAZ (VM'de 2026-12-01 denendi).
+# 'rw' ile cekirdek gunlugu oynatip orphan'lari temizler ve normal acar (ayni VM'de dogrulandi). Satirda 'ro ... rw' olur;
+# cekirdek soldan saga okur, SONUNCUSU gecerli. Yalniz KENDI GRUB'u olan sistemde (Kubuntu GRUB'u ile acilan p4 'rw' zaten).
+kok_rw() {
+    local G=/etc/default/grub C=/boot/grub/grub.cfg
+    [ -e /run/atasos-82-katman ] && { echo "derleme katmani: GRUB (kok rw) atlandi"; return 0; }
+    chroot_ici && return 0
+    if [ -x /usr/bin/calamares ] && [ -e /usr/share/applications/calamares.desktop ]; then return 0; fi   # canli ortam
+    [ -f "$G" ] && [ -s "$C" ] && grep -q '10_linux' "$C" && command -v grub-mkconfig >/dev/null || return 0
+    grep -qE '^GRUB_CMDLINE_LINUX_DEFAULT=.*(^|[^[:alnum:]_])rw([^[:alnum:]_]|$)' "$G" && return 0   # zaten var
+    cp -f "$G" "$G.atasos-rw-oncesi"; cp -f "$C" "$C.atasos-rw-oncesi"
+    if grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=' "$G"; then
+        sed -i -E "s/^(GRUB_CMDLINE_LINUX_DEFAULT=)(['\"])(.*)(['\"])[[:space:]]*$/\1\2\3 rw\4/" "$G"
+    else
+        echo "GRUB_CMDLINE_LINUX_DEFAULT='rw'" >> "$G"
+    fi
+    # LC_ALL=C SART (GRUB'un Turkce cevirisindeki bozuk printf bicimi; linux kancasindaki gibi)
+    if grep -qE '^GRUB_CMDLINE_LINUX_DEFAULT=.* rw' "$G" && LC_ALL=C LANG=C grub-mkconfig -o "$C" >/dev/null 2>&1 \
+       && grep -qE '^[[:space:]]*linux[[:space:]].* rw([[:space:]]|$)' "$C"; then
+        echo "GRUB: kok bolum artik 'rw' baglaniyor (temiz kapanmamis sistem de acilir). Yedekler: $G.atasos-rw-oncesi, $C.atasos-rw-oncesi"
+    else
+        cp -f "$G.atasos-rw-oncesi" "$G"; cp -f "$C.atasos-rw-oncesi" "$C"
+        echo "UYARI: GRUB 'rw' ayari uygulanamadi; eski ayar ve menu geri kondu"
+    fi
 }
 kaldirma_sonrasi() { update-desktop-database -q /usr/share/applications 2>/dev/null; true; }

@@ -62,6 +62,7 @@ echo "########## atasOS 82: paket derleme  ($(date '+%F %T'))  paketler: ${PAKET
 
 echo
 echo "########## 1/4  GECICI KATMAN ##########"
+SYSRQ_ONCE=$(cat /proc/sys/kernel/sysrq)   # Kubuntu'nun degeri: kurulum kancalari (chroot, ortak cekirdek) degistirmemeli
 rm -rf "$U" "$W"; mkdir -p "$U" "$W"
 mount -t overlay overlay -o lowerdir=$A,upperdir=$U,workdir=$W $K || { echo "HATA: overlay"; exit 1; }
 install -m 755 $KN/atspkg-0.3.0 $K/usr/bin/atspkg
@@ -346,7 +347,14 @@ print("ok")' 2>&1); echo "  Qt6Gui/pango/pangoft2/GTK3 yeni harfbuzz ile yukleni
                      /usr/share/plasma/desktoptheme/atasos/colors /usr/share/color-schemes/AtasOS.colors /etc/xdg/autostart/atasos-hosgeldin.desktop /etc/xdg/fastfetch/config.jsonc /usr/share/atasos/fastfetch/atasos.txt /etc/xdg/plasma-workspace/env/atasos-yazi-dpi.sh; do
                      [ -s $K$f ] && echo "  masaustu: $f var" || { echo "  masaustu: $f YOK <<<"; H=1; }; done
                  cr sh -n /usr/bin/atasos-hosgeldin && [ -n "$(cr /usr/bin/atasos-hosgeldin --durum)" ] && echo "  atasos-hosgeldin: calisiyor" || { echo "  atasos-hosgeldin sorunlu <<<"; H=1; }
-                 [ -x $K/usr/bin/fastfetch ] && { c=$(cr fastfetch --pipe -s os 2>&1 | head -1); echo "  fastfetch atasOS ayariyla: $c"; grep -q "atasOS" <<< "$c" || H=1; } ;;
+                 [ -x $K/usr/bin/fastfetch ] && { c=$(cr fastfetch --pipe -s os 2>&1 | head -1); echo "  fastfetch atasOS ayariyla: $c"; grep -q "atasOS" <<< "$c" || H=1; }
+                 # 1.4: SysRq REISUB - dosya + deger; systemd-sysctl'in okuyacagi sirada 50-default'tan sonra mi
+                 c=$(grep -x 'kernel.sysrq = [0-9]*' $K/usr/lib/sysctl.d/60-atasos-sysrq.conf 2>/dev/null); echo "  SysRq: ${c:-YOK} (/usr/lib/sysctl.d/60-atasos-sysrq.conf)"; [ "$c" = "kernel.sysrq = 244" ] || H=1
+                 c=$(cr sh -c 'ls /usr/lib/sysctl.d/ | grep -E "^(50-default|60-atasos-sysrq)\.conf$" | tr "\n" " "'); echo "  sysctl.d sirasi: $c"; [ "$c" = "50-default.conf 60-atasos-sysrq.conf " ] || H=1
+                 c=$(cat /proc/sys/kernel/sysrq); echo "  Kubuntu kernel.sysrq once/sonra: $SYSRQ_ONCE/$c (kanca derleme katmaninda sysctl ATLAMALI)"; [ "$c" = "$SYSRQ_ONCE" ] || H=1
+                 # 1.4: kok 'rw' GRUB duzeltmesi pakette (kanca) ve derleme katmaninda GRUB'a DOKUNMADI
+                 tar -xOf "${DOSYA[atasos-masaustu]}" .INSTALL 2>/dev/null | grep -q '^kok_rw()' && echo "  kanca: kok rw GRUB duzeltmesi var" || { echo "  kanca: kok_rw YOK <<<"; H=1; }
+                 grep -q 'GRUB (kok rw) atlandi' $P/tarifler/atasos-masaustu/kurulum.log && echo "  kanca: derleme katmaninda GRUB'a dokunmadi" || { echo "  kanca GRUB'a dokunmus olabilir <<<"; H=1; } ;;
         libxml2) v=$(cr xmllint --version 2>&1 | head -1); echo "  libxml2: $v"; grep -q "21309" <<< "$v" || H=1
                  c=$(cr sh -c 'printf "<a><b>atasos</b></a>" | xmllint --xpath "string(/a/b)" -' 2>&1); echo "  xmllint xpath: $c"; [ "$c" = atasos ] || H=1 ;;
         libpng)  v=$(cr libpng-config --version 2>&1); echo "  libpng: $v"; [ "$v" = 1.6.59 ] || H=1
