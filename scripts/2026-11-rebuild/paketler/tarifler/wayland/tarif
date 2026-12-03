@@ -1,0 +1,31 @@
+# atasOS tarifi: wayland 1.26.0 (v39'da 1.23.1). v40 (Plasma 6.6.7): kwin en az Wayland 1.24 ister (plasma-workspace/desktop
+# X11 oturumunda bile kwin'in KWinDBusInterface'ini ister -> kwin derlenmek zorunda). libwayland-*.so.0 / -egl.so.1 SONAME degismez.
+# Yerlesim v39 ile ayni: /usr/lib64 + /usr/bin/wayland-scanner + /usr/share/wayland. Belgeler/testler kapali.
+# Derleme sonu: ABI (eski 4 kutuphanenin tum sembolleri yenisinde), surum, paketteki her dosya v39'da var olan bir yolun yeni surumu.
+name=wayland
+version=1.26.0
+release=1
+description="Wayland 1.26.0 (protokol kutuphaneleri + wayland-scanner)"
+depends=()
+source=(wayland-1.26.0.tar.xz)
+
+abi_denetle() {
+    local LC_ALL=C eski yeni eksik
+    eski=$(readlink -f "/usr/lib64/$1"); yeni=$(readlink -f "$pkgdir/usr/lib64/$1")
+    [ -f "$yeni" ] && [ -f "$eski" ] || { echo "ABI: $1 bulunamadi (eski: $eski yeni: $yeni)"; exit 1; }
+    eksik=$(comm -23 <(nm -D --defined-only "$eski" | awk '{print $3}' | sort -u) <(nm -D --defined-only "$yeni" | awk '{print $3}' | sort -u))
+    [ -z "$eksik" ] || { echo "ABI: yeni $1 su sembolleri vermiyor:"; echo "$eksik" | head; exit 1; }
+    echo "ABI: $1 eski surumun tum sembollerini veriyor"
+}
+
+build() {
+    cd "$srcdir/wayland-1.26.0" || exit 1
+    export PKG_CONFIG_PATH=/usr/lib64/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig
+    meson setup build --prefix=/usr --libdir=lib64 --buildtype=release -Ddocumentation=false -Dtests=false -Ddtd_validation=false || exit 1
+    ninja -C build || exit 1
+    DESTDIR="$pkgdir" meson install -C build || exit 1
+    for l in libwayland-client.so.0 libwayland-server.so.0 libwayland-cursor.so.0 libwayland-egl.so.1; do abi_denetle $l; done
+    grep -q '^Version: 1.26.0$' "$pkgdir/usr/lib64/pkgconfig/wayland-client.pc" || { echo "wayland-client.pc 1.26.0 degil"; exit 1; }
+    [ -x "$pkgdir/usr/bin/wayland-scanner" ] && [ -f "$pkgdir/usr/share/wayland/wayland.xml" ] || { echo "wayland-scanner/wayland.xml yok"; exit 1; }
+    [ -z "$(find "$pkgdir/usr/lib" -mindepth 1 2>/dev/null)" ] || { echo "/usr/lib'e (lib64 degil) dosya kondu"; exit 1; }
+}

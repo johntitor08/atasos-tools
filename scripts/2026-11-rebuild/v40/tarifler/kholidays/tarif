@@ -1,0 +1,42 @@
+# atasOS v40 tarifi (v40-tarif-uret.py ile uretildi): kholidays 6.32.0. KDE Frameworks kholidays 6.32.0 (YENI: Plasma 6.6 takvim tatilleri, zorunlu)
+# Yerlesim v39 ile ayni: -DKDE_INSTALL_USE_QT_SYS_PATHS=ON (eklenti /usr/plugins, qml /usr/qml), kutuphane /usr/lib64,
+# CMAKE_INSTALL_LIBEXECDIR=libexec. Testler/QCH/Python baglamalari kapali (PySide6/Shiboken6 yok; v39'da da yoktu).
+# Derleme sonu: (1) dosyalar yalniz izinli dizinlerde; (2) ABI: v39'da ayni SONAME'li kutuphanenin KALDIRILAN guclu sembolleri
+# yeniden derlenmeyecek bir tuketicide (SDDM/Calamares/kpmcore/qca/phonon/QCoro) kullaniliyorsa DUR. Eski: tum disa acik
+# GUCLU sembolleri yenide (zayif/tekil sablon ornekleri haric; KF'nin kendi API'si).
+name=kholidays
+version=6.32.0
+release=1
+description="KDE Frameworks kholidays 6.32.0 (YENI: Plasma 6.6 takvim tatilleri, zorunlu)"
+depends=()
+source=(kholidays-6.32.0.tar.xz)
+
+build() {
+    cd "$srcdir/kholidays-6.32.0" || exit 1
+    export PKG_CONFIG_PATH=/usr/lib64/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig
+    cmake -S . -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBEXECDIR=libexec -DCMAKE_BUILD_TYPE=Release \
+        -DKDE_INSTALL_USE_QT_SYS_PATHS=ON -DBUILD_TESTING=OFF -DBUILD_QCH=OFF -DBUILD_PYTHON_BINDINGS=OFF  || exit 1
+    # -k 0: bir dosya derlenemezse digerlerini surdur -> bir calismada TUM hatali dosyalar gorulur
+    cmake --build build --parallel "$(nproc)" -- -k 0 || exit 1
+    DESTDIR="$pkgdir" cmake --install build || exit 1
+    local LC_ALL=C f d n=0 eksik y e kullanan u
+    d=$(cd "$pkgdir" && find . ! -type d | sed 's|^\./||' | grep -vE '^(usr/(bin|lib64|libexec|include|share|plugins|qml|mkspecs|metatypes|modules|lib/(systemd|udev|sysctl\.d|tmpfiles\.d|pam\.d|environment\.d|cmake|pkgconfig)|lib/[^/]*\.so[.0-9]*$)|etc/(xdg|dbus-1|udev))/' || true)
+    [ -z "$d" ] || { echo "izinsiz dizine dosya:"; echo "$d" | head; exit 1; }
+    [ 1 = 1 ] || echo "ABI: bu grupta karsilastirma yok (Plasma/Gear ABI garantisi vermez; tum tuketiciler yeniden derlenir)"
+    [ 1 = 1 ] && for f in "$pkgdir"/usr/lib64/lib*.so.[0-9]*; do
+        [ -L "$f" ] || continue; y=${f##*/}; case $y in *.so.[0-9]|*.so.[0-9][0-9]) ;; *) continue;; esac
+        e=$(readlink -f "/usr/lib64/$y" 2>/dev/null); [ -f "$e" ] || continue
+        # yalniz GUCLU semboller (T/D/B/R/G): zayif (W/V) ve tekil (u) olanlar Qt basliklarindan gelen sablon ornekleri
+        # (QSharedDataPointer::detach_helper, qRegisterNormalizedMetaType ...) - kutuphanenin kendi API'si degil
+        eksik=$(comm -23 <(nm -D --defined-only "$e" | awk '$2 ~ /^[TDBRG]$/{print $3}' | sort -u) <(nm -D --defined-only "$(readlink -f "$f")" | awk '$2 ~ /^[TDBRG]$/{print $3}' | sort -u))
+        if [ -z "$eksik" ]; then echo "ABI: $y eski surumun tum sembollerini veriyor"; continue; fi
+        # kaldirilan sembol YALNIZ yeniden derlenmeyecek bir tuketici (SDDM, Calamares, kpmcore, qca, phonon, QCoro) kullaniyorsa
+        # sorun: KF/Plasma/Gear zaten yeniden derleniyor. (kauth: BackendsManager::auth/helper ic statikler -> yanlis alarm idi)
+        kullanan=$(find /usr/bin /usr/sbin /usr/lib /usr/lib64 /usr/libexec /usr/plugins -xdev -type f \( -name '*sddm*' -o -name '*qca*' -o -name '*phonon*' -o -name 'libQCoro6*' -o -name '*kpmcore*' -o -path '*/calamares/*' -o -name '*calamares*' \) 2>/dev/null \
+            | while read -r u; do nm -D --undefined-only "$u" 2>/dev/null | awk '{print $2}' | sed 's/@.*//' | sort -u | comm -12 - <(echo "$eksik") | sed "s|^|$u: |"; done)
+        if [ -n "$kullanan" ]; then echo "ABI: $y kaldirilan sembolleri yeniden derlenmeyecek tuketici kullaniyor:"; echo "$kullanan" | head -5; n=1
+        else echo "ABI: $y $(echo "$eksik" | wc -l) sembol kaldirildi (or. $(echo "$eksik" | head -1)); yeniden derlenmeyecek hicbir tuketici kullanmiyor"; fi
+    done
+    [ $n = 0 ] || exit 1
+    echo "kholidays 6.32.0: $(cd "$pkgdir" && find . ! -type d | wc -l) dosya"
+}

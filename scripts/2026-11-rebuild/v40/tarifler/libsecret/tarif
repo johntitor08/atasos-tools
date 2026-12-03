@@ -1,0 +1,24 @@
+# atasOS v40 tarifi: libsecret 0.21.8.2 (YENI). KF 6.32 kwallet'in kwalletd'si (KWallet API -> Secret Service vekili; plasma-nm
+# Wi-Fi parolalari, KIO) libsecret ister; v39 kwallet 6.13 istemiyordu. Calisma zamani kutuphanesi -> ISO'ya GIRER.
+# Kaynak download.gnome.org; icerik Niels De Graef'in imzali git etiketi 0.21.8.2 ile BIREBIR (diff bos).
+# crypto=libgcrypt (varsayilan, Arch gibi; atasOS'ta libgcrypt var). Belgeler/man/GIR/VAPI/TPM2/PAM kapali. /usr/lib64.
+name=libsecret
+version=0.21.8.2
+release=1
+description="libsecret 0.21.8.2 - Secret Service istemci kutuphanesi (kwallet 6.32 kwalletd icin)"
+depends=()
+source=(libsecret-0.21.8.2.tar.xz)
+
+build() {
+    cd "$srcdir/libsecret-0.21.8.2" || exit 1
+    export PKG_CONFIG_PATH=/usr/lib64/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig
+    meson setup build --prefix=/usr --libdir=lib64 --buildtype=release -Dmanpage=false -Dvapi=false -Dgtk_doc=false \
+        -Dintrospection=false -Dbash_completion=disabled -Dtpm2=false -Dpam=false -Dtest_setup=disabled -Dcrypto=libgcrypt || exit 1
+    ninja -C build || exit 1
+    DESTDIR="$pkgdir" meson install -C build || exit 1
+    [ -f "$pkgdir/usr/lib64/pkgconfig/libsecret-1.pc" ] && grep -q '^Version: 0.21.8.2$' "$pkgdir/usr/lib64/pkgconfig/libsecret-1.pc" || { echo "libsecret-1.pc yok / surum yanlis"; exit 1; }
+    readelf -d "$pkgdir/usr/lib64/libsecret-1.so.0" | grep -q 'NEEDED.*libgcrypt' || { echo "libgcrypt'e bagli degil"; exit 1; }
+    [ -z "$(find "$pkgdir/usr/lib" -mindepth 1 2>/dev/null)" ] || { echo "/usr/lib'e dosya kondu (lib64 olmali)"; exit 1; }
+}
+
+duman() { v=$(secret-tool --version 2>&1 | head -1); echo "secret-tool: $v"; python3 -c 'import ctypes; l = ctypes.CDLL("libsecret-1.so.0"); l.secret_service_get_sync; print("libsecret-1.so.0 yukleniyor")'; }

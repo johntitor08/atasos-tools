@@ -1,0 +1,59 @@
+# atasOS v40 tarifi (v40-tarif-uret.py ile uretildi): kinfocenter 6.6.7. KDE Plasma kinfocenter 6.6.7 LTS
+# Yerlesim v39 ile ayni: -DKDE_INSTALL_USE_QT_SYS_PATHS=ON (eklenti /usr/plugins, qml /usr/qml), kutuphane /usr/lib64,
+# CMAKE_INSTALL_LIBEXECDIR=libexec. Testler/QCH/Python baglamalari kapali (PySide6/Shiboken6 yok; v39'da da yoktu).
+# Derleme sonu: (1) dosyalar yalniz izinli dizinlerde; (2) ABI: v39'da ayni SONAME'li kutuphanenin KALDIRILAN guclu sembolleri
+# yeniden derlenmeyecek bir tuketicide (SDDM/Calamares/kpmcore/qca/phonon/QCoro) kullaniliyorsa DUR. Eski: tum disa acik
+# GUCLU sembolleri yenide (zayif/tekil sablon ornekleri haric; KF'nin kendi API'si).
+name=kinfocenter
+version=6.6.7
+release=1
+description="KDE Plasma kinfocenter 6.6.7 LTS"
+depends=()
+source=(kinfocenter-6.6.7.tar.xz)
+
+build() {
+    cd "$srcdir/kinfocenter-6.6.7" || exit 1
+    # atasOS'ta Vulkan YOK (baslik/yukleyici/Mesa surucusu yok; Qt 6.12.1 vulkan'siz) -> vulkan KCM + yardimcisi cikarilir;
+    # about-distro'nun kullandigi tek Vulkan enum'u yerinde tanimlanir. energy KCM: QQmlParserStatus (QtQml) baglanti
+    # listesinde Qt::Qml yok (KCMUtils 6.32 artik tasimiyor) -> eklenir.
+    sed -i '/add_subdirectory(vulkan)/d' kcms/CMakeLists.txt && ! grep -q 'add_subdirectory(vulkan)' kcms/CMakeLists.txt || exit 1
+    sed -i '/add_subdirectory(vulkan-helper)/d' kcms/about-distro/src/CMakeLists.txt && ! grep -q vulkan-helper kcms/about-distro/src/CMakeLists.txt || exit 1
+    # about-distro (GPUEntry*, opengl-helper) Vulkan'dan YALNIZ VkPhysicalDeviceType sabitlerini kullanir ve onlari <QVulkanInstance>
+    # uzerinden alir. Bu enum Vulkan belirtiminde sabittir (OTHER=0 INTEGRATED=1 DISCRETE=2 VIRTUAL=3 CPU=4) -> include yerine tanim.
+    k=$(grep -rohE '\bVk[A-Za-z]+|\bVK_[A-Z_]+' kcms/about-distro/src --include=*.cpp --include=*.h --exclude-dir=vulkan-helper | sort -u | tr '\n' ' ')
+    [ "$k" = "VK_PHYSICAL_DEVICE_TYPE_CPU VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU VK_PHYSICAL_DEVICE_TYPE_MAX_ENUM VK_PHYSICAL_DEVICE_TYPE_OTHER VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU VkPhysicalDeviceType " ] \
+        || { echo "about-distro beklenmeyen Vulkan sembolleri kullaniyor: $k"; exit 1; }
+    for f in kcms/about-distro/src/GPUEntry.h kcms/about-distro/src/opengl-helper/main.cpp; do
+        [ "$(grep -c '^#include <QVulkanInstance>$' "$f")" = 1 ] || { echo "$f: QVulkanInstance include'u beklenen bicimde degil"; exit 1; }
+        sed -i 's|^#include <QVulkanInstance>$|/* atasOS: Qt Vulkan\x27siz; Vulkan belirtimindeki sabit enum */ typedef enum VkPhysicalDeviceType { VK_PHYSICAL_DEVICE_TYPE_OTHER = 0, VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU = 1, VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU = 2, VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU = 3, VK_PHYSICAL_DEVICE_TYPE_CPU = 4, VK_PHYSICAL_DEVICE_TYPE_MAX_ENUM = 0x7FFFFFFF } VkPhysicalDeviceType;|' "$f"
+        grep -q 'typedef enum VkPhysicalDeviceType' "$f" || exit 1
+    done
+    grep -q '^  Qt::Gui$' kcms/energy/CMakeLists.txt || exit 1
+    sed -i 's/^  Qt::Gui$/  Qt::Gui\n  Qt::Qml/' kcms/energy/CMakeLists.txt && grep -q '^  Qt::Qml$' kcms/energy/CMakeLists.txt || exit 1
+    export PKG_CONFIG_PATH=/usr/lib64/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig
+    cmake -S . -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBEXECDIR=libexec -DCMAKE_BUILD_TYPE=Release \
+        -DKDE_INSTALL_USE_QT_SYS_PATHS=ON -DBUILD_TESTING=OFF -DBUILD_QCH=OFF -DBUILD_PYTHON_BINDINGS=OFF  || exit 1
+    # -k 0: bir dosya derlenemezse digerlerini surdur -> bir calismada TUM hatali dosyalar gorulur
+    cmake --build build --parallel "$(nproc)" -- -k 0 || exit 1
+    DESTDIR="$pkgdir" cmake --install build || exit 1
+    local LC_ALL=C f d n=0 eksik y e kullanan u
+    d=$(cd "$pkgdir" && find . ! -type d | sed 's|^\./||' | grep -vE '^(usr/(bin|lib64|libexec|include|share|plugins|qml|mkspecs|metatypes|modules|lib/(systemd|udev|sysctl\.d|tmpfiles\.d|pam\.d|environment\.d|cmake|pkgconfig)|lib/[^/]*\.so[.0-9]*$)|etc/(xdg|dbus-1|udev))/' || true)
+    [ -z "$d" ] || { echo "izinsiz dizine dosya:"; echo "$d" | head; exit 1; }
+    [ 0 = 1 ] || echo "ABI: bu grupta karsilastirma yok (Plasma/Gear ABI garantisi vermez; tum tuketiciler yeniden derlenir)"
+    [ 0 = 1 ] && for f in "$pkgdir"/usr/lib64/lib*.so.[0-9]*; do
+        [ -L "$f" ] || continue; y=${f##*/}; case $y in *.so.[0-9]|*.so.[0-9][0-9]) ;; *) continue;; esac
+        e=$(readlink -f "/usr/lib64/$y" 2>/dev/null); [ -f "$e" ] || continue
+        # yalniz GUCLU semboller (T/D/B/R/G): zayif (W/V) ve tekil (u) olanlar Qt basliklarindan gelen sablon ornekleri
+        # (QSharedDataPointer::detach_helper, qRegisterNormalizedMetaType ...) - kutuphanenin kendi API'si degil
+        eksik=$(comm -23 <(nm -D --defined-only "$e" | awk '$2 ~ /^[TDBRG]$/{print $3}' | sort -u) <(nm -D --defined-only "$(readlink -f "$f")" | awk '$2 ~ /^[TDBRG]$/{print $3}' | sort -u))
+        if [ -z "$eksik" ]; then echo "ABI: $y eski surumun tum sembollerini veriyor"; continue; fi
+        # kaldirilan sembol YALNIZ yeniden derlenmeyecek bir tuketici (SDDM, Calamares, kpmcore, qca, phonon, QCoro) kullaniyorsa
+        # sorun: KF/Plasma/Gear zaten yeniden derleniyor. (kauth: BackendsManager::auth/helper ic statikler -> yanlis alarm idi)
+        kullanan=$(find /usr/bin /usr/sbin /usr/lib /usr/lib64 /usr/libexec /usr/plugins -xdev -type f \( -name '*sddm*' -o -name '*qca*' -o -name '*phonon*' -o -name 'libQCoro6*' -o -name '*kpmcore*' -o -path '*/calamares/*' -o -name '*calamares*' \) 2>/dev/null \
+            | while read -r u; do nm -D --undefined-only "$u" 2>/dev/null | awk '{print $2}' | sed 's/@.*//' | sort -u | comm -12 - <(echo "$eksik") | sed "s|^|$u: |"; done)
+        if [ -n "$kullanan" ]; then echo "ABI: $y kaldirilan sembolleri yeniden derlenmeyecek tuketici kullaniyor:"; echo "$kullanan" | head -5; n=1
+        else echo "ABI: $y $(echo "$eksik" | wc -l) sembol kaldirildi (or. $(echo "$eksik" | head -1)); yeniden derlenmeyecek hicbir tuketici kullanmiyor"; fi
+    done
+    [ $n = 0 ] || exit 1
+    echo "kinfocenter 6.6.7: $(cd "$pkgdir" && find . ! -type d | wc -l) dosya"
+}

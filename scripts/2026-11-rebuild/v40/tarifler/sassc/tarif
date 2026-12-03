@@ -1,0 +1,20 @@
+# atasOS v40 tarifi: sassc 3.6.2 + libsass 3.6.6 (STATIK, icine gomulu). YALNIZ DERLEME ARACI: breeze-gtk'nin Sass dosyalarini
+# CSS'e cevirmek icin (find_package(Sass REQUIRED)). ISO'ya GIRMEZ. Kaynak: GitHub arsivleri, sha256 Arch ile ayni.
+# Surum git'ten okunamadigi icin LIBSASS_VERSION/SASSC_VERSION elle verilir.
+name=sassc
+version=3.6.2
+release=1
+description="sassc 3.6.2 (libsass 3.6.6 gomulu) - Sass derleyicisi, yalniz derleme araci (breeze-gtk)"
+depends=()
+source=(libsass-3.6.6.tar.gz sassc-3.6.2.tar.gz)
+
+build() {
+    make -C "$srcdir/libsass-3.6.6" -j"$(nproc)" static LIBSASS_VERSION=3.6.6 || exit 1
+    make -C "$srcdir/sassc-3.6.2" -j"$(nproc)" SASS_LIBSASS_PATH="$srcdir/libsass-3.6.6" SASSC_VERSION=3.6.2 LIBSASS_VERSION=3.6.6 || exit 1
+    install -Dm755 "$srcdir/sassc-3.6.2/bin/sassc" "$pkgdir/usr/bin/sassc" || exit 1
+    readelf -d "$pkgdir/usr/bin/sassc" | grep -q 'NEEDED.*libsass' && { echo "libsass'a dinamik bagli (statik olmaliydi)"; exit 1; }
+    c=$(printf 'a{b{c:d}}' | "$pkgdir/usr/bin/sassc" -s -t compact); echo "sassc deneme: $c"
+    [ "$c" = "a b { c: d; }" ] || { echo "sassc beklenen CSS'i uretmedi"; exit 1; }
+}
+
+duman() { v=$(sassc --version | head -1); echo "$v"; case "$v" in *3.6.2*) ;; *) return 1;; esac; }

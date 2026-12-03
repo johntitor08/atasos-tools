@@ -21,7 +21,7 @@ KN=/veri/atasos-iso/kanal
 LOG=$P/derleme-$(date +%Y%m%d-%H%M).log
 PAKETLER=("$@"); [ ${#PAKETLER[@]} -gt 0 ] || PAKETLER=(openssl curl sudo)
 # bagimlilik sirasi: her paket derlenir derlenmez gecici katmana kurulur, sonrakiler ona karsi derlenir (nss -> nspr+sqlite)
-SIRA=(openssl curl sudo expat zlib xz dbus libxml2 libxslt libpng libarchive libtasn1 gnutls glib nspr sqlite nss libcups python git libjpeg-turbo freetype harfbuzz libx11 libxrender libxi libxtst libxpm libfontenc libxfont2 xorg-server xwayland ffmpeg pipewire polkit polkit-kde-agent upower kcoreaddons konsole dolphin openssh linux atasos-xdg-open xdg-desktop-portal xdg-desktop-portal-kde fastfetch atasos-masaustu atasos-guncelleme)
+SIRA=(openssl curl sudo expat zlib xz dbus libxml2 libxslt libpng libarchive libtasn1 gnutls glib wayland-protocols wayland libinput nspr sqlite nss libcups python git libjpeg-turbo freetype harfbuzz libx11 libxrender libxi libxtst libxpm libfontenc libxfont2 xorg-server xwayland ffmpeg pipewire polkit polkit-kde-agent upower kcoreaddons konsole dolphin openssh linux atasos-xdg-open xdg-desktop-portal xdg-desktop-portal-kde fastfetch atasos-masaustu atasos-guncelleme)
 S2=(); for s in "${SIRA[@]}"; do for p in "${PAKETLER[@]}"; do [ "$p" = "$s" ] && S2+=("$p"); done; done
 for p in "${PAKETLER[@]}"; do [[ " ${SIRA[*]} " == *" $p "* ]] || S2+=("$p"); done
 PAKETLER=("${S2[@]}")
@@ -417,6 +417,19 @@ USH
                 [ "$ns" -eq 0 ] || grep -qE '^yuzde: [0-9]' <<< "$c" || { echo "  upower: pil yuzdesi okunamadi <<<"; H=1; }
                 for f in /usr/lib/systemd/system/upower.service /usr/share/dbus-1/system-services/org.freedesktop.UPower.service /var/lib/upower; do [ -e $K$f ] || { echo "  upower: $f YOK <<<"; H=1; }; done
                 grep -q 'chroot icinde: upower' $P/tarifler/upower/kurulum.log && echo "  kanca: derleme katmaninda calisan sisteme dokunmadi" || { echo "  upower kancasi calisan sisteme dokunmus olabilir <<<"; H=1; } ;;
+        # v40 temel: wayland / wayland-protocols / libinput (kwin 6.6.7 alt sinirlari). Kutuphaneler SONAME ayni; asil tuketiciler
+        # (Mesa EGL, Qt Wayland, GTK3, Xwayland, xf86-input-libinput) yeni surumle RTLD_NOW yuklenmeli.
+        wayland) v=$(cr wayland-scanner --version 2>&1); echo "  wayland-scanner: $v"; [ "$v" = "wayland-scanner 1.26.0" ] || H=1
+                 c=$(cr python3 -c 'import ctypes, os
+for l in ("libwayland-client.so.0", "libwayland-server.so.0", "libwayland-cursor.so.0", "libwayland-egl.so.1", "libEGL.so.1", "libQt6WaylandClient.so.6", "libgtk-3.so.0"): ctypes.CDLL(l, mode=os.RTLD_NOW | os.RTLD_GLOBAL)
+w = ctypes.CDLL("libwayland-client.so.0"); w.wl_display_connect.restype = ctypes.c_void_p
+os.environ.pop("WAYLAND_DISPLAY", None); os.environ["XDG_RUNTIME_DIR"] = "/tmp"
+print("ok" if not w.wl_display_connect(b"atasos-yok-0") else "beklenmedik-baglanti")' 2>&1); echo "  libwayland + EGL/QtWaylandClient/GTK3 yukleniyor, sunucusuz connect NULL: $c"; [ "$c" = ok ] || H=1
+                 c=$(cr sh -c 'for b in /usr/bin/Xwayland /usr/bin/kwin_wayland /usr/lib64/libQt6WaylandClient.so.6 /usr/lib/libQt6WaylandClient.so.6; do [ -e $b ] && ldd $b; done 2>/dev/null | grep -c "not found"'); echo "  Xwayland/kwin_wayland/QtWaylandClient eksik kutuphane: $c"; [ "$c" = 0 ] || H=1 ;;
+        wayland-protocols) v=$(cr pkg-config --modversion wayland-protocols 2>&1); echo "  wayland-protocols: $v"; [ "$v" = 1.50 ] || H=1 ;;
+        libinput) v=$(cr libinput --version 2>&1); echo "  libinput: $v"; [ "$v" = 1.32.0 ] || H=1
+                 c=$(cr sh -c 'ldd /usr/lib64/xorg/modules/input/libinput_drv.so /usr/lib/xorg/modules/input/libinput_drv.so /usr/bin/kwin_x11 /usr/bin/kwin_wayland 2>/dev/null | grep -c "not found"'); echo "  xf86-input-libinput/kwin eksik kutuphane: $c"; [ "$c" = 0 ] || H=1
+                 c=$(cr python3 -c 'import ctypes, os; l = ctypes.CDLL("libinput.so.10", mode=os.RTLD_NOW); l.libinput_udev_create_context; l.libinput_path_add_device; print("ok")' 2>&1); echo "  libinput.so.10 RTLD_NOW + temel semboller: $c"; [ "$c" = ok ] || H=1 ;;
         xdg-desktop-portal) cr /usr/libexec/xdg-desktop-portal --help >/dev/null 2>&1 && echo "  xdg-desktop-portal: calisiyor (--help)" || { echo "  xdg-desktop-portal calismiyor <<<"; H=1; }
                  for f in /usr/share/dbus-1/services/org.freedesktop.portal.Desktop.service /usr/lib/systemd/user/xdg-desktop-portal.service; do [ -e $K$f ] && echo "  portal: $f var" || { echo "  portal: $f YOK <<<"; H=1; }; done ;;
         atasos-masaustu) for f in /usr/share/plasma/look-and-feel/org.atasos.masaustu/contents/layouts/org.kde.plasma.desktop-layout.js \

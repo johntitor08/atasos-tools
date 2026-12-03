@@ -1,0 +1,32 @@
+# atasOS tarifi: libinput 1.32.0 (v39: soname 10.13.0). v40: kwin 6.6.7 en az libinput 1.28 ister. Xorg'un xf86-input-libinput
+# surucusu de buna bagli: libinput.so.10 SONAME degismez, ABI denetlenir. v39 gibi: libwacom YOK, hata ayiklama arayuzu YOK,
+# Lua eklentileri (1.30+) KAPALI, testler/belgeler kapali. Yerlesim: /usr/lib64, /usr/libexec/libinput, udev /usr/lib/udev.
+# Kaynak: imzali git etiketi 1.32.0'dan git archive (libinput surum arsivi yayimlamiyor; Arch da etiketi kullaniyor).
+name=libinput
+version=1.32.0
+release=1
+description="libinput 1.32.0 (giris aygitlari: dokunmatik yuzey, fare, klavye)"
+depends=()
+source=(libinput-1.32.0.tar.xz)
+
+build() {
+    cd "$srcdir/libinput-1.32.0" || exit 1
+    export PKG_CONFIG_PATH=/usr/lib64/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig
+    meson setup build --prefix=/usr --libdir=lib64 --libexecdir=libexec --buildtype=release -Dudev-dir=/usr/lib/udev \
+        -Dlibwacom=false -Ddebug-gui=false -Dtests=false -Dinstall-tests=false -Ddocumentation=false \
+        -Dlua-plugins=disabled -Dzshcompletiondir=no || exit 1
+    ninja -C build || exit 1
+    DESTDIR="$pkgdir" meson install -C build || exit 1
+    local LC_ALL=C eski yeni eksik
+    eski=$(readlink -f /usr/lib64/libinput.so.10); yeni=$(readlink -f "$pkgdir/usr/lib64/libinput.so.10")
+    [ -f "$eski" ] && [ -f "$yeni" ] || { echo "libinput.so.10 bulunamadi"; exit 1; }
+    eksik=$(comm -23 <(nm -D --defined-only "$eski" | awk '{print $3}' | sort -u) <(nm -D --defined-only "$yeni" | awk '{print $3}' | sort -u))
+    [ -z "$eksik" ] || { echo "ABI: yeni libinput.so.10 su sembolleri vermiyor:"; echo "$eksik" | head; exit 1; }
+    echo "ABI: libinput.so.10 eski surumun tum sembollerini veriyor"
+    grep -q '^Version: 1.32.0$' "$pkgdir/usr/lib64/pkgconfig/libinput.pc" || { echo "libinput.pc 1.32.0 degil"; exit 1; }
+    for f in usr/bin/libinput usr/libexec/libinput/libinput-list-devices usr/lib/udev/rules.d/80-libinput-device-groups.rules; do
+        [ -e "$pkgdir/$f" ] || { echo "$f pakette yok"; exit 1; }; done
+    readelf -d "$pkgdir/usr/lib64/libinput.so.10" | grep -q 'NEEDED.*libwacom' && { echo "libwacom'a bagli (v39 degil)"; exit 1; }
+    [ "$(find "$pkgdir/usr/share/libinput" -name '*.quirks' | wc -l)" -ge 40 ] || { echo "quirks dosyalari eksik"; exit 1; }
+    echo "libinput: $(find "$pkgdir/usr/share/libinput" -name '*.quirks' | wc -l) quirks, libwacom/Lua yok"
+}

@@ -1,0 +1,20 @@
+# atasOS v40 tarifi: pycairo 1.29.2 (Python cairo modulu). YALNIZ DERLEME ARACI: breeze-gtk render_assets.py ile GTK
+# temasinin resimlerini uretir (PythonCairo REQUIRED). ISO'ya GIRMEZ. Kaynak imzali (Christoph Reiter), sha256 Arch ile ayni.
+# Sistem cairo 1.18.4 (gtk zinciri) + python 3.13 kullanilir.
+name=pycairo
+version=1.29.2
+release=1
+description="pycairo 1.29.2 - Python cairo baglamasi, yalniz derleme araci (breeze-gtk)"
+depends=()
+source=(pycairo-1.29.2.tar.gz)
+
+build() {
+    cd "$srcdir/pycairo-1.29.2" || exit 1
+    export PKG_CONFIG_PATH=/usr/lib64/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig
+    meson setup build --prefix=/usr --buildtype=release -Dtests=false || exit 1
+    ninja -C build || exit 1
+    DESTDIR="$pkgdir" meson install -C build || exit 1
+    find "$pkgdir" -path '*site-packages/cairo/__init__.py' | grep -q . || { echo "cairo modulu site-packages'ta yok"; exit 1; }
+}
+
+duman() { python3 -c 'import cairo; s = cairo.ImageSurface(cairo.FORMAT_ARGB32, 8, 8); c = cairo.Context(s); c.paint(); print("pycairo", cairo.version, "cairo", cairo.cairo_version_string())' || return 1; }

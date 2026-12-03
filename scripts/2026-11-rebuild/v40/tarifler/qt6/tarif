@@ -1,0 +1,75 @@
+# atasOS v40 tarifi: Qt 6.12.1 LTS (qt-everywhere tek arsiv; v39: 6.8.1). Yerlesim v39 ile ayni: -prefix /usr varsayilani
+# (lib, plugins, qml, mkspecs, libexec, doc, translations; yapilandirma etc/xdg). WebEngine arsivde yok.
+# Atlanan moduller (v39'da da yoktu ya da 6.12'de yeni): activeqt canvaspainter doc graphs openapi quick3d quick3dphysics tasktree.
+# Sistem kutuphaneleri v39 gibi (harfbuzz, freetype, pcre2, zlib, png, jpeg, double-conversion, zstd, glib, xcb, libinput, wayland).
+# Yenilik: sistemde FFmpeg 7.1.5 var -> QtMultimedia FFmpeg arka ucu (v39'da arka uc eklentisi HIC yoktu).
+# release 2 (2026-12-03): CUPS destegi. Katmana once kanal libcups 2.4.20 (basliklar) kurulur. xdg-desktop-portal-kde 6.6.7
+# print.cpp QCUPSSupport'u (qcups_p.h) kosulsuz kullanir; ayrica Qt uygulamalari gercek yaziciya yazdirabilir (v39: yalniz PDF).
+# Derleme sonu: v39'daki her Qt kutuphanesi yenide var (Bodymovin->Lottie, WaylandEglClientHwIntegration->WaylandClient);
+# yeniden derlenmeyecek Qt kullanicilarinin (SDDM, qca, phonon, QCoro, kpmcore, Calamares) tum Qt sembolleri yenide;
+# Core/Gui sistem kutuphanelerine (gomulu kopyaya degil) bagli. Duman: qtdiag (offscreen) + qmake -query.
+name=qt6
+version=6.12.1
+release=2
+description="Qt 6.12.1 LTS (qt-everywhere; WebEngine/Quick3D haric)"
+depends=()
+source=(qt-everywhere-src-6.12.1.tar.xz)
+
+build() {
+    cd "$srcdir/qt-everywhere-src-6.12.1" || exit 1
+    export PKG_CONFIG_PATH=/usr/lib64/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig
+    ./configure -prefix /usr -release -nomake examples -nomake tests \
+        -skip qtactiveqt,qtcanvaspainter,qtdoc,qtgraphs,qtopenapi,qtquick3d,qtquick3dphysics,qttasktree \
+        -system-harfbuzz -system-freetype -system-pcre -system-zlib -system-libpng -system-libjpeg -system-doubleconversion \
+        -openssl-runtime || exit 1
+    cmake --build . --parallel "$(nproc)" || exit 1
+    DESTDIR="$pkgdir" cmake --install . || exit 1
+
+    local LC_ALL=C l y eksik n=0
+    # 1) v39'daki her Qt kutuphanesi (libQt6X.so.6) yenide de olmali
+    # 6.12'de YENIDEN ADLANDIRILAN / BIRLESTIRILEN (envanter: bunlari Qt disinda kullanan YOK; 2026-12-02):
+    #   Bodymovin -> Lottie (qtlottie), WaylandEglClientHwIntegration -> WaylandClient (+ eklenti libqt-plugin-wayland-egl.so)
+    declare -A YENIAD=([libQt6Bodymovin.so.6]=libQt6Lottie.so.6 [libQt6WaylandEglClientHwIntegration.so.6]=libQt6WaylandClient.so.6)
+    for l in /usr/lib/libQt6*.so.6.8.1; do
+        y=$(basename "$l" .8.1); y=${y%.6}.6   # libQt6Core.so.6
+        [ -n "${YENIAD[$y]:-}" ] && { echo "yeniden adlandirildi: $y -> ${YENIAD[$y]}"; y=${YENIAD[$y]}; }
+        [ -e "$pkgdir/usr/lib/$y" ] || { echo "6.12.1'de YOK: $y"; n=1; }
+    done
+    [ $n = 0 ] || exit 1
+    echo "kutuphane: v39'daki $(ls /usr/lib/libQt6*.so.6.8.1 | wc -l) Qt kutuphanesinin hepsi var ($(ls "$pkgdir"/usr/lib/libQt6*.so.6.12.1 | wc -l) yeni)"
+    # 2) ABI (TUKETICI): yeniden DERLENMEYECEK Qt kullanicilarinin (SDDM, qca, phonon, QCoro, kpmcore, Calamares) bekledigi her
+    #    Qt sembolu (Qt_6 ve Qt_6_PRIVATE_API) yeni Qt'de tanimli olmali. KF/Plasma/Gear zaten yeniden derlenir.
+    #    (Ilk tasarim "eski Qt_6 sembollerinin hepsi yenide" idi: Qt dahili/uretilmis sembolleri de Qt_6 ile disa aciyor
+    #     -> yanlis alarm; 2026-12-02 v39 tuketicileriyle denendi: 61 dosya, eksik 0.)
+    local tanimli; tanimli=$(mktemp)
+    for l in "$pkgdir"/usr/lib/libQt6*.so.6.12.1 "$pkgdir"/usr/plugins/*/*.so; do nm -D --defined-only --with-symbol-versions "$l" 2>/dev/null | awk '{print $3}'; done \
+        | grep -E '@@?Qt_6' | sed 's/@@/@/' | sort -u > "$tanimli"
+    local tk=0
+    while read -r f; do
+        tk=$((tk+1))
+        eksik=$(nm -D --undefined-only --with-symbol-versions "$f" 2>/dev/null | awk '{print $2}' | grep -E '@Qt_6' | sort -u | comm -23 - "$tanimli")
+        [ -z "$eksik" ] || { echo "ABI: $f yeni Qt'de su sembolleri bulamiyor ($(echo "$eksik" | wc -l)):"; echo "$eksik" | head -3; n=1; }
+    done < <(find /usr/bin /usr/sbin /usr/lib /usr/lib64 /usr/libexec /usr/plugins -xdev -type f \( -name '*sddm*' -o -name '*qca*' -o -name '*phonon*' -o -name 'libQCoro6*' -o -name '*kpmcore*' -o -path '*/calamares/*' -o -name '*calamares*' \) 2>/dev/null \
+             | while read -r f; do readelf -d "$f" 2>/dev/null | grep -q 'NEEDED.*libQt6' && echo "$f"; done)
+    rm -f "$tanimli"
+    [ $n = 0 ] || exit 1
+    echo "ABI: yeniden derlenmeyecek $tk Qt kullanicisinin tum Qt sembolleri yeni Qt'de var"
+    # 3) sistem kutuphaneleri (gomulu kopya degil)
+    for y in libharfbuzz.so.0 libfreetype.so.6 libpng16.so.16; do readelf -d "$pkgdir/usr/lib/libQt6Gui.so.6.12.1" | grep -q "NEEDED.*\[$y\]" || { echo "QtGui sistem $y'e bagli degil"; exit 1; }; done
+    for y in libpcre2-16.so.0 libdouble-conversion.so.3 libzstd.so.1 libglib-2.0.so.0; do readelf -d "$pkgdir/usr/lib/libQt6Core.so.6.12.1" | grep -q "NEEDED.*\[$y\]" || { echo "QtCore sistem $y'e bagli degil"; exit 1; }; done
+    [ -f "$pkgdir/usr/plugins/platforms/libqxcb.so" ] || { echo "xcb platform eklentisi yok (X11 oturumu acilmaz)"; exit 1; }
+    [ -f "$pkgdir/usr/plugins/printsupport/libcupsprintersupport.so" ] && ls "$pkgdir"/usr/include/QtPrintSupport/6.12.1/QtPrintSupport/private/qcups_p.h >/dev/null \
+        || { echo "CUPS destegi YOK (libcups basliklari katmanda mi?)"; exit 1; }
+    readelf -d "$pkgdir/usr/plugins/printsupport/libcupsprintersupport.so" | grep -q 'NEEDED.*libcups\.so\.2' || { echo "cups eklentisi libcups'a bagli degil"; exit 1; }
+    echo "CUPS: libcupsprintersupport + qcups_p.h var"
+    grep -q '"6.12.1"' "$pkgdir/usr/lib/cmake/Qt6/Qt6ConfigVersionImpl.cmake" 2>/dev/null || grep -rq 'PACKAGE_VERSION "6.12.1"' "$pkgdir/usr/lib/cmake/Qt6/" || { echo "Qt6 cmake surumu 6.12.1 degil"; exit 1; }
+    ls "$pkgdir"/usr/plugins/multimedia/*ffmpeg* >/dev/null 2>&1 && echo "multimedia: FFmpeg arka ucu var" || echo "multimedia: FFmpeg arka ucu YOK (bilgi)"
+    [ -z "$(find "$pkgdir/usr/lib64" -mindepth 1 2>/dev/null)" ] || { echo "Qt /usr/lib64'e dosya koydu (v39 /usr/lib)"; exit 1; }
+}
+
+duman() {
+    v=$(qmake6 -query QT_VERSION); echo "qmake6 -query QT_VERSION: $v"; [ "$v" = 6.12.1 ] || return 1
+    d=$(QT_QPA_PLATFORM=offscreen qtdiag6 2>/dev/null | grep -m1 -E '^Qt 6\.'); echo "qtdiag6 (offscreen): $d"; case "$d" in "Qt 6.12.1"*) ;; *) return 1;; esac
+    for p in xcb offscreen wayland; do [ -f /usr/plugins/platforms/libq$p.so ] || { echo "platform eklentisi yok: $p"; return 1; }; done
+    echo "platform eklentileri: xcb offscreen wayland var"
+}
