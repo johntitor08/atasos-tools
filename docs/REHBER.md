@@ -4,11 +4,11 @@
 bilinmesi gerekenler.
 
 **İndir:** <https://archive.org/details/atasos-live>
-(doğrudan bağlantı: [atasos-live-v36.iso](https://archive.org/download/atasos-live/atasos-live-v36.iso),
-2,9 GB)
+(doğrudan bağlantı: [atasos-live-v41.iso](https://archive.org/download/atasos-live/atasos-live-v41.iso),
+2,9 GB; önceki sürümler v40, v39 ve v38 de aynı sayfada)
 
 ```
-sha256  c1513c3e102c87ce1a2fb1d5eda8ec9fd13d5f6d5f0ea0e02589dff1eafab101  atasos-live-v36.iso
+sha256  3a30376c238175d6cf22ea9c41deb84513b5e955c15a9707422b5cbb0830b28a  atasos-live-v41.iso
 ```
 
 ## İçindekiler
@@ -33,7 +33,7 @@ atasOS, sıfırdan derlenmiş bir Linux dağıtımıdır:
 
 - **Temel:** Linux From Scratch (LFS) 12.3 ve BLFS; paket yöneticisi olan bir
   dağıtımın üstüne kurulmamıştır, her paket kaynağından derlenmiştir.
-- **Masaüstü:** KDE Plasma 6.6 LTS (X11 oturumu; Qt 6.12, KDE Frameworks 6.32), Breeze Koyu tema ve atasOS mavisi.
+- **Masaüstü:** KDE Plasma 6.6 LTS (X11 oturumu; Qt 6.12, KDE Frameworks 6.32), atasOS renkleri ve teması, ortada yüzen alt panel, atasOS Başlat menüsü.
 - **Çekirdek:** Linux 6.18.65-atas9 (6.18 LTS, kendi ayarlarıyla derlenmiş; v38 ve öncesinde 6.16.1-atas6).
 - **Dil:** Türkçe arayüz, Türkçe Q klavye, saat dilimi İstanbul.
 - **Kurulum:** Calamares kurulum programıyla canlı ISO'dan.
@@ -47,7 +47,7 @@ Hem BIOS hem UEFI bilgisayarlarda açılır.
 |---|---|---|
 | İşlemci | 64 bit x86 (Intel / AMD) | |
 | Bellek (RAM) | 1 GB (kurulum programının sınırı) | 4 GB ve üstü |
-| Disk | 12 GB boş alan (kurulu sistem ~8 GB) | 30 GB ve üstü |
+| Disk | 13 GB boş alan (kurulum programının sınırı) | 30 GB ve üstü |
 | USB bellek | 4 GB | |
 
 **Desteklenen donanım (çekirdek atas9; atas6'dan beri aynı sürücüler):**
@@ -61,25 +61,26 @@ Hem BIOS hem UEFI bilgisayarlarda açılır.
 - Ses: HDMI ses ve standart HD Audio kartları. Kamera (UVC).
 
 Gerçek donanımda yalnızca geliştiricinin dizüstü bilgisayarında denenmiştir;
-kurulum testleri sanal makinede yapılmıştır.
+kurulum testleri sanal makinede yapılmıştır. v40 ve v41 (Plasma 6.6) henüz
+gerçek donanımda denenmedi.
 
 ## 3. İndirme ve doğrulama
 
 ISO'yu ve `.sha256` dosyasını aynı klasöre indirin:
 
 ```bash
-wget https://archive.org/download/atasos-live/atasos-live-v36.iso
-wget https://archive.org/download/atasos-live/atasos-live-v36.iso.sha256
-sha256sum -c atasos-live-v36.iso.sha256
+wget https://archive.org/download/atasos-live/atasos-live-v41.iso
+wget https://archive.org/download/atasos-live/atasos-live-v41.iso.sha256
+sha256sum -c atasos-live-v41.iso.sha256
 ```
 
-`atasos-live-v36.iso: OK` (Türkçe sistemlerde `TAMAM`) görmelisiniz. Başka bir
+`atasos-live-v41.iso: OK` (Türkçe sistemlerde `TAMAM`) görmelisiniz. Başka bir
 şey çıkarsa dosya bozuk inmiştir; yeniden indirin.
 
 Windows'ta PowerShell ile:
 
 ```powershell
-Get-FileHash .\atasos-live-v36.iso -Algorithm SHA256
+Get-FileHash .\atasos-live-v41.iso -Algorithm SHA256
 ```
 
 Çıkan değer yukarıdaki sha256 ile aynı olmalı.
@@ -87,13 +88,14 @@ Get-FileHash .\atasos-live-v36.iso -Algorithm SHA256
 ## 4. USB belleğe yazma
 
 > **Dikkat:** USB bellekteki her şey silinir. Doğru aygıtı seçtiğinizden emin
-> olun; yanlış aygıta yazmak o diskteki verileri yok eder.
+> olun; yanlış aygıta yazmak o diskteki verileri yok eder. USB bellek en az
+> 4 GB olmalı.
 
 **Linux:** önce USB belleğin adını bulun (`lsblk`; `TRAN` sütununda `usb` yazan
 disk). Sonra:
 
 ```bash
-sudo dd if=atasos-live-v36.iso of=/dev/sdX bs=4M status=progress oflag=sync
+sudo dd if=atasos-live-v41.iso of=/dev/sdX bs=4M status=progress oflag=sync
 ```
 
 `/dev/sdX` yerine USB belleğin adını yazın (bölüm değil disk: `sdb1` değil
@@ -101,8 +103,13 @@ sudo dd if=atasos-live-v36.iso of=/dev/sdX bs=4M status=progress oflag=sync
 
 atasOS kaynak deposunda bunu daha güvenli yapan bir betik var:
 [`scripts/2026-11-rebuild/atasos-61-usb-yaz.sh`](../scripts/2026-11-rebuild/atasos-61-usb-yaz.sh).
-Yalnızca USB diskleri kabul eder, aygıt adını elle yazdırır, yazmadan önce
-ISO'nun sha256'sını, yazdıktan sonra USB'den geri okuyarak yazılanı doğrular.
+Yalnızca USB diskleri kabul eder (NVMe diskleri listelemez), aygıt adını elle
+yazdırır ve `evet` onayı ister; yazmadan önce ISO'nun sha256'sını, yazdıktan
+sonra USB'den geri okuyarak yazılanı doğrular:
+
+```bash
+sudo bash atasos-61-usb-yaz.sh atasos-live-v41.iso
+```
 
 **Windows:** [Rufus](https://rufus.ie) ya da balenaEtcher kullanın. Rufus
 sorarsa **DD kipi**ni seçin (ISO kipi değil).
@@ -115,8 +122,11 @@ sorarsa **DD kipi**ni seçin (ISO kipi değil).
 2. Bilgisayarı USB bellekten açın (açılış menüsü genellikle F12, F11, F8 ya da
    Esc ile gelir).
 3. atasOS GRUB menüsünde ilk girdiyi seçin.
-4. Masaüstü kendiliğinden açılır: canlı oturum **eren** kullanıcısıyla, parolasız
-   başlar.
+4. Masaüstü kendiliğinden açılır: canlı oturum parolasız **atasOS Canlı**
+   kullanıcısıyla başlar. Bu kullanıcı yalnızca açılışta bellekte oluşturulur;
+   ISO'da ve kurulan sistemde hazır bir hesap yoktur.
+5. Ekranın ortasında **atasOS'a Hoş Geldin** penceresi açılır: kurulum,
+   güncelleme, Flathub, Sistem Ayarları ve sistem bilgisi kısayolları.
 
 Canlı oturumda yaptığınız değişiklikler bellekte tutulur; bilgisayarı
 kapattığınızda kaybolur. Kurulum yapmadan atasOS'u bu şekilde deneyebilirsiniz.
@@ -129,12 +139,13 @@ arayüz kendiliğinden %200 ölçeklenir.
 > **Önce yedek alın.** Kurulum diske yazar. Diskte önemli veri varsa başka bir
 > yere kopyalayın.
 
-Masaüstündeki **atasOS Kur** simgesine çift tıklayın. Kurulum programı sırayla
-şunları sorar:
+Masaüstündeki **atasOS Kur** simgesine çift tıklayın (ya da Hoş Geldin
+penceresinde **atasOS'u bilgisayarına kur**). Kurulum programı sırayla şunları
+sorar:
 
 ### 6.1 Hoş geldiniz
 
-Dil seçimi (Türkçe hazır gelir) ve gereksinim denetimi: en az 12 GB boş disk ve
+Dil seçimi (Türkçe hazır gelir) ve gereksinim denetimi: en az 13 GB boş disk ve
 1 GB bellek yoksa kurulum ilerlemez.
 
 ### 6.2 Konum
@@ -190,7 +201,7 @@ başka bir Linux) varsa adlarıyla gösterilir. Sonra seçeneklerden birini seç
 - **Bölüm değiştir:** var olan bir bölümün yerine atasOS kurulur; o bölümdeki
   veriler silinir.
 - **Elle bölümleme:** bölümleri kendiniz oluşturursunuz. Gerekenler:
-  - kök bölüm `/`, **ext4**, en az 12 GB;
+  - kök bölüm `/`, **ext4**, en az 13 GB;
   - UEFI bilgisayarlarda bir EFI bölümü, `/boot/efi` olarak bağlı (FAT32, var
     olanı kullanabilirsiniz; biçimlendirmeyin, içinde Windows'un açılış dosyaları
     olabilir).
@@ -209,6 +220,12 @@ EFI bölümündeki başka sistemlerin dosyalarına dokunulmaz: atasOS yalnızca
 yoksa yazılır (v34 ve öncesi, örneğin Ubuntu/Kubuntu'nun bu dosyasının üstüne
 yazıyordu). Kurulum, bilgisayarın açılış listesine "atasOS" girdisini ekler ve
 genellikle ilk sıraya koyar; diğer sistemler atasOS'un GRUB menüsünde listelenir.
+
+> **Başka sistemlerin ve veri bölümlerinin olduğu bir diske kuruyorsanız**
+> (ör. Windows ya da Linux + ayrı bir veri bölümü): **Diski sil**'i seçmeyin.
+> atasOS için önceden boş bir bölüm açın ve **Bölüm değiştir** ile yalnızca o
+> bölümü seçin. Son onayda biçimlendirilecek bölüm listesinde yalnızca o bölüm
+> olmalı; başka bir bölüm görürseniz **Geri** deyin.
 
 ### 6.5 Kullanıcılar
 
@@ -251,9 +268,10 @@ Kur" simgesi yoktur.
    - Oturum olarak **Plasma (X11)** seçili gelir; başka seçenek yoktur (bkz.
      [Bilinen sorunlar](#10-bilinen-sorunlar)).
    - Yeniden başlatma ve kapatma düğmeleri de giriş ekranındadır.
-3. **Masaüstü:** Breeze Koyu tema, atasOS duvar kağıdı. Alttaki panelde atasOS
-   menüsü, Dolphin (dosyalar), Firefox, Konsole (uçbirim), Kate (metin
-   düzenleyici) ve Sistem Ayarları bulunur.
+3. **Masaüstü:** atasOS renkleri ve teması, atasOS duvar kağıdı. Ortada yüzen
+   alt panelde atasOS Başlat menüsü (Meta tuşu da açar), Dolphin (dosyalar),
+   Firefox, Konsole (uçbirim) ve Sistem Ayarları bulunur. İlk girişte
+   **atasOS'a Hoş Geldin** penceresi açılır; "Açılışta gösterme" ile kapatılır.
 
 ## 8. Günlük kullanım ve ayarlar
 
@@ -273,6 +291,12 @@ Yüksek çözünürlüklü ekranlarda ölçek kendiliğinden %200 olur. Değişt
   ```
 
   Değişiklik bir sonraki girişte geçerli olur.
+
+### Ekran görüntüsü
+
+**PrintScreen** tuşu (v41'den itibaren) Spectacle'ı açar: bölgeyi seçip
+kaydedin. Görüntüler **Resimler/Ekran Görüntüleri** klasörüne kaydedilir.
+Spectacle uygulama menüsünde de vardır.
 
 ### Dokunmatik yüzey (touchpad)
 
@@ -313,16 +337,16 @@ sudo atspkg guncelle && sudo atspkg kur atasos-guncelleme
 
 Bundan sonra uygulama menüsündeki **Sistemi Güncelle** (ya da uçbirimde
 `atasos-guncelle`) güncellemeleri kurar: ilk çalıştırmada atasOS'un temel
-paketlerini (şimdilik OpenSSL, curl, sudo, expat, zlib) yeni sürümleriyle değiştirir, sonra
-her çalıştırmada yeni sürümleri getirir. Parolanız sorulur. Güncellemeden sonra
-bilgisayarı yeniden başlatın.
+paketlerini yeni sürümleriyle değiştirir, sonra her çalıştırmada yeni sürümleri
+getirir. Parolanız sorulur. Güncellemeden sonra bilgisayarı yeniden başlatın.
 
-Şu an depoda: OpenSSL 3.5.9 (3.5 LTS güvenlik düzeltmeleri), curl 8.23.0,
-sudo 1.9.17p2 (`sudo --chroot` açığının düzeltmesi), expat 2.10.0 (XML
-ayrıştırıcı), zlib 1.3.2. Güncelleyicinin kendisi de bu kanaldan güncellenir:
-**Sistemi Güncelle** önce kendi yeni sürümünü kurar, sonra yeni eklenen temel
-paketleri ilk kez kurar. Çekirdek, Plasma ve diğer
-kütüphaneler henüz depoda yoktur; onlar için yeni ISO gerekir.
+Kanaldaki temel paketler: çekirdek (6.18 LTS), OpenSSL, curl, sudo, OpenSSH,
+GnuTLS, NSS, glib, Python, Git, FFmpeg, PipeWire, polkit, UPower, X.Org ve
+Xwayland, KDE güvenlik yamaları (Konsole, Dolphin, KCoreAddons), atasOS masaüstü
+ve diğerleri. Güncelleyicinin kendisi de bu kanaldan güncellenir: **Sistemi
+Güncelle** önce kendi yeni sürümünü kurar, sonra yeni eklenen temel paketleri
+ilk kez kurar. **Qt, KDE Frameworks ve Plasma kanalda yoktur:** v40'taki Plasma
+6.6 yükseltmesi yalnızca yeni ISO ile gelir.
 
 İki paket aracı geliştirme aşamasındadır:
 
@@ -397,9 +421,9 @@ başlatın.
 | **AMD dizüstülerde dahili mikrofon** (SoundWire / ACP) çalışmıyor | Çekirdekte ASoC desteği kapalı. Kulaklık ve USB mikrofon çalışır. |
 | **NVIDIA'nın kendi sürücüsü** yok | Açık kaynak nouveau kullanılır; yeni NVIDIA kartlarda 3B hızlandırma sınırlıdır. |
 | **Steam** doğrudan kurulamaz (32 bit kütüphane yok) | Flatpak ile kurulur; bkz. [Flatpak ve Steam](#flatpak-ve-steam). |
-| **Güncelleme kanalı** yalnızca birkaç paket içerir | OpenSSL, curl, sudo, expat ve zlib güncellenir (**Sistemi Güncelle**); çekirdek, Plasma ve diğerleri için yeni ISO gerekir. Firefox menüden güncellenir. Bkz. [Paketler ve güncelleme](#9-paketler-ve-güncelleme). |
+| **Güncelleme kanalı** Qt / KDE Frameworks / Plasma içermez | Çekirdek ve temel paketler **Sistemi Güncelle** ile güncellenir; Plasma 6.6 (v40) için yeni ISO gerekir. Firefox menüden güncellenir. Bkz. [Paketler ve güncelleme](#9-paketler-ve-güncelleme). |
 | **Disk şifreleme** (LUKS) yok | Initramfs olmadığı için şifreli kök açılamaz; v36'da seçenek gizlendi. |
-| Gerçek donanımda **sınırlı test** | Kurulum testleri sanal makinede yapıldı. Sorun bildirirseniz düzeltilir. |
+| Gerçek donanımda **sınırlı test** | Kurulum testleri sanal makinede yapıldı; v40 ve v41 henüz gerçek donanımda denenmedi. Sorun bildirirseniz düzeltilir. |
 
 Sorun bildirmek için: <https://github.com/johntitor08/atasos-tools/issues>.
 Mümkünse bilgisayar modelini ve şu komutların çıktısını ekleyin:
@@ -447,7 +471,7 @@ numaralı betiklerle yapılır
 derler. Initramfs kullanılmaz: açılış için gereken sürücüler (NVMe, SATA,
 ext4…) çekirdeğe gömülüdür.
 
-**Canlı ISO** (`atasos-81-v36-iso.sh`):
+**Canlı ISO** (`atasos-81-v36-iso.sh`; güncel sürüm `atasos-118-v41-iso.sh`):
 
 1. Kaynak bölüm salt okunur kullanılır; ISO'ya özel değişiklikler bir overlay
    katmanında yapılır (canlı kullanıcı, otomatik giriş, kurulum programı
@@ -465,9 +489,9 @@ ext4…) çekirdeğe gömülüdür.
    ([`atasos-calamares-3.3.14.patch`](../scripts/2026-11-rebuild/atasos-calamares-3.3.14.patch))
    aynı overlay içinde derlenir; kaynak sisteme yine dokunulmaz.
 
-**Yayın.** `atasos-63-archive-yukle.sh` ISO'yu archive.org'a yükler, indirme
-adresini ve sha256'yı doğrular, ancak bundan sonra eski sürümleri (tek tek
-sorarak) siler.
+**Yayın.** `atasos-63-archive-yukle.sh` (güncel: `atasos-119-v41-archive-yukle.sh`)
+ISO'yu archive.org'a yükler, indirme adresini ve sha256'yı doğrular. v39'dan
+itibaren eski sürümler silinmez, yedek olarak indirilebilir kalır.
 
 **Tasarım dosyaları** (logo, giriş ekranı teması, duvar kağıdı, GRUB teması,
 kurulum slaytları): [`branding/`](../branding/README.md).
@@ -481,7 +505,8 @@ son bir onay ister.
 
 | Sürüm | Tarih | Değişiklikler |
 |---|---|---|
-| **v40** | 2026-12-03 | KDE yığını yenilendi: **Qt 6.12.1 LTS**, **KDE Frameworks 6.32**, **Plasma 6.6.7 LTS** (X11 oturumu), Dolphin/Konsole/Kate 26.08.3. Qt uygulamalarından **yazıcıya yazdırma** (CUPS) ve **ses/video** (FFmpeg). Yeni: Bilgi Merkezi, ekran ayarları (kscreen), GTK uygulamalarında Breeze görünümü (kde-gtk-config + breeze-gtk), gece ışığı, takvimde resmî tatiller, bildirim sesleri; KWallet parola saklama libsecret ile. Wayland 1.26, libinput 1.32. Not: PrintScreen tuşu için ekran görüntüsü aracı (Spectacle) yok. v39 ve öncesindeki kurulumlar "Sistemi Güncelle" ile KDE 6.6'ya geçmez. |
+| **v41** | 2026-12-05 | **PrintScreen** ile ekran görüntüsü (Spectacle 6.6.7; QR kod tarama yok). Kurulum programı penceresi atasOS koyu temasıyla açılır (önceden beyazdı). **atasOS'a Hoş Geldin** penceresi ekranın ortasında ve tam boyda açılır (önceden sol üste kayıp masaüstündeki "atasOS Kur" simgesini kapatabiliyor, alt satırı kesiliyordu; atasos-masaustu 1.5). |
+| v40 | 2026-12-03 | KDE yığını yenilendi: **Qt 6.12.1 LTS**, **KDE Frameworks 6.32**, **Plasma 6.6.7 LTS** (X11 oturumu), Dolphin/Konsole/Kate 26.08.3. Qt uygulamalarından **yazıcıya yazdırma** (CUPS) ve **ses/video** (FFmpeg). Yeni: Bilgi Merkezi, ekran ayarları (kscreen), GTK uygulamalarında Breeze görünümü (kde-gtk-config + breeze-gtk), gece ışığı, takvimde resmî tatiller, bildirim sesleri; KWallet parola saklama libsecret ile. Wayland 1.26, libinput 1.32. Not: PrintScreen tuşu için ekran görüntüsü aracı (Spectacle) yok. v39 ve öncesindeki kurulumlar "Sistemi Güncelle" ile KDE 6.6'ya geçmez. |
 | v39 | 2026-12-01 | Güncelleme kanalındaki tüm paketler hazır kurulu (OpenSSL 3.5.9, curl 8.23.0, zlib 1.4, GnuTLS 3.8.14, NSS 3.134, SQLite 3.54.1, Python 3.13.18, Git 2.56.1, OpenSSH 10.6p2, FFmpeg 7.1.5, X.Org 21.1.26, PipeWire 1.2.8, polkit 128; Konsole, Dolphin ve KCoreAddons güvenlik yamaları). Çekirdek **6.18.65-atas9** (6.18 LTS; WireGuard/WARP desteği). Dizüstünde **pil göstergesi** (UPower). Grafik parola penceresi. Firefox 161. Kurulan sistem, elektrik kesintisi ya da donma gibi temiz olmayan bir kapanıştan sonra da açılır (kök bölüm okuma-yazma bağlanır). SysRq (REISUB) açık. |
 | v38 | 2026-11-19 | ISO'da hazır kullanıcı hesabı ve parola dosyası yedeği yok (canlı kullanıcı açılışta bellekte oluşturulur); canlı oturumda "Sistemi Güncelle" parolasız; %200 ölçekte Firefox yazı boyutu düzeltildi. |
 | v37 | 2026-11-18 | İmzalı güncelleme kanalından paketler hazır kurulu; menüde **Sistemi Güncelle**; Flatpak uygulamalarında KDE dosya seçici ve koyu tema (xdg-desktop-portal); Türkçe kullanıcı klasörleri; atasOS masaüstü (renkler, ortada yüzen panel, atasOS Başlat, hoş geldin penceresi). |
@@ -495,4 +520,4 @@ son bir onay ister.
 | v29 | 2026-11-07 | Disk silinmesinin ardından yeniden kurulan sistemden ilk ISO. |
 | v13–v20 | 2026-07 – 2026-09 | İlk canlı ISO'lar ve Calamares kurulumu. |
 
-İndirilebilen sürümler: v40 (en son), v39 ve v38.
+İndirilebilen sürümler: v41 (en son), v40, v39 ve v38.
