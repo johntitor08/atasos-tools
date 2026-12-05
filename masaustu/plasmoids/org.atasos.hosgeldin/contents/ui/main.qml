@@ -34,8 +34,10 @@ PlasmoidItem {
     fullRepresentation: ColumnLayout {
         Layout.preferredWidth: Kirigami.Units.gridUnit * 38
         Layout.preferredHeight: Kirigami.Units.gridUnit * 26
-        Layout.minimumWidth: Kirigami.Units.gridUnit * 28
-        Layout.minimumHeight: Kirigami.Units.gridUnit * 22
+        // 1.5: plasmawindowed pencereyi EN KUCUK boyutla acar (tercih edilen boyutu kullanmaz); 28x22 ile alttaki
+        // "Acilista gosterme" satiri kesiliyor, kart yazilari kisaliyordu -> en kucuk = tercih edilen.
+        Layout.minimumWidth: Kirigami.Units.gridUnit * 38
+        Layout.minimumHeight: Kirigami.Units.gridUnit * 26
         spacing: Kirigami.Units.largeSpacing
 
         RowLayout {

@@ -1,9 +1,10 @@
 #!/bin/sh
 # atasOS'a Hos Geldin. Argumansiz: pencereyi acar. --otomatik: oturum acilisinda (gizlenmediyse) acar.
 # Pencerenin dugmeleri bu betigi YALNIZ asagidaki sabit seceneklerle cagirir.
+# 1.5: pencereyi atasos-hosgeldin-pencere acar (ekranin ortasina koyar; masaustundeki 'atasOS Kur' simgesini kapatmaz).
 GIZLE="${XDG_CONFIG_HOME:-$HOME/.config}/atasos-hosgeldin-gizle"
 case "${1:-}" in
-    --otomatik) [ -e "$GIZLE" ] && exit 0; exec plasmawindowed org.atasos.hosgeldin ;;
+    --otomatik) [ -e "$GIZLE" ] && exit 0; exec /usr/bin/atasos-hosgeldin-pencere ;;
     --durum)    d=""; [ -x /usr/bin/calamares ] && [ -e /usr/share/applications/calamares.desktop ] && d="canli"
                 [ -e "$GIZLE" ] && d="$d gizli"; echo "${d:-kurulu}" ;;
     --gizle)    mkdir -p "$(dirname "$GIZLE")" && : > "$GIZLE" ;;
@@ -13,6 +14,6 @@ case "${1:-}" in
     --gorunum)  exec plasma-apply-lookandfeel -a org.atasos.masaustu --resetLayout ;;
     --ayarlar)  exec systemsettings ;;
     --bilgi)    exec konsole --hold -e fastfetch ;;
-    "")         exec plasmawindowed org.atasos.hosgeldin ;;
+    "")         exec /usr/bin/atasos-hosgeldin-pencere ;;
     *)          echo "kullanim: atasos-hosgeldin [--otomatik]" >&2; exit 1 ;;
 esac

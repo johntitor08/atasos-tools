@@ -1,0 +1,36 @@
+#!/bin/sh
+# atasos-hosgeldin-pencere (v41): karsilama penceresini plasmawindowed ile acar ve EKRANIN ORTASINA koyar.
+# plasmawindowed pencereyi once kucuk/kayitli konumla esler, sonra buyutup tasir -> pencere sol uste ya da
+# ortanin sag altina kayiyordu (masaustundeki "atasOS Kur" simgesini kapatiyordu). Kisa omurlu bir KWin
+# betigi YALNIZ bu surecin (PID) penceresini acildiktan sonraki ilk 5 sn ortada tutar; kullanici tasiyinca birakir.
+A=atasos-hosgeldin-ortala
+J="${XDG_RUNTIME_DIR:-/tmp}/$A.js"
+if command -v qdbus >/dev/null 2>&1 && cat > "$J" <<JS
+const PID = $$;
+function izle(w) {
+    if (!w || w.pid !== PID) return;
+    const son = Date.now() + 5000;
+    let birak = false;
+    const ortala = function () {
+        if (birak || Date.now() > son) return;
+        const a = workspace.clientArea(KWin.PlacementArea, w);
+        const g = w.frameGeometry;
+        if (g.width >= a.width || g.height >= a.height) return;
+        const x = Math.round(a.x + (a.width - g.width) / 2), y = Math.round(a.y + (a.height - g.height) / 2);
+        if (x !== g.x || y !== g.y) w.frameGeometry = { x: x, y: y, width: g.width, height: g.height };
+    };
+    w.interactiveMoveResizeStarted.connect(function () { birak = true; });
+    w.frameGeometryChanged.connect(ortala);
+    ortala();
+}
+workspace.windowList().forEach(izle);
+workspace.windowAdded.connect(izle);
+JS
+then
+    qdbus org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript $A >/dev/null 2>&1
+    i=$(qdbus org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$J" $A 2>/dev/null)
+    case "$i" in ''|-*|*[!0-9]*) ;; *) qdbus org.kde.KWin /Scripting/Script$i org.kde.kwin.Script.run >/dev/null 2>&1
+        ( sleep 60; qdbus org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript $A; rm -f "$J" ) >/dev/null 2>&1 & ;;
+    esac
+fi
+exec plasmawindowed org.atasos.hosgeldin

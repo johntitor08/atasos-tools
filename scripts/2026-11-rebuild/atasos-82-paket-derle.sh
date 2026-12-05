@@ -437,6 +437,9 @@ print("ok" if not w.wl_display_connect(b"atasos-yok-0") else "beklenmedik-baglan
                      /usr/share/plasma/desktoptheme/atasos/colors /usr/share/color-schemes/AtasOS.colors /etc/xdg/autostart/atasos-hosgeldin.desktop /etc/xdg/fastfetch/config.jsonc /usr/share/atasos/fastfetch/atasos.txt /etc/xdg/plasma-workspace/env/atasos-yazi-dpi.sh; do
                      [ -s $K$f ] && echo "  masaustu: $f var" || { echo "  masaustu: $f YOK <<<"; H=1; }; done
                  cr sh -n /usr/bin/atasos-hosgeldin && [ -n "$(cr /usr/bin/atasos-hosgeldin --durum)" ] && echo "  atasos-hosgeldin: calisiyor" || { echo "  atasos-hosgeldin sorunlu <<<"; H=1; }
+                 # 1.5: Hos Geldin penceresi ortalayicidan acilir (KWin betigi yalniz kendi PID'inin penceresini ortalar)
+                 cr sh -n /usr/bin/atasos-hosgeldin-pencere && [ "$(grep -c 'exec /usr/bin/atasos-hosgeldin-pencere ;;$' $K/usr/bin/atasos-hosgeldin)" = 2 ] \
+                     && grep -q 'w.pid !== PID' $K/usr/bin/atasos-hosgeldin-pencere && echo "  Hos Geldin: ortalayici var, iki acilis yolu ondan geciyor" || { echo "  Hos Geldin ortalayicisi YOK/eksik <<<"; H=1; }
                  [ -x $K/usr/bin/fastfetch ] && { c=$(cr fastfetch --pipe -s os 2>&1 | head -1); echo "  fastfetch atasOS ayariyla: $c"; grep -q "atasOS" <<< "$c" || H=1; }
                  # 1.4: SysRq REISUB - dosya + deger; systemd-sysctl'in okuyacagi sirada 50-default'tan sonra mi
                  c=$(grep -x 'kernel.sysrq = [0-9]*' $K/usr/lib/sysctl.d/60-atasos-sysrq.conf 2>/dev/null); echo "  SysRq: ${c:-YOK} (/usr/lib/sysctl.d/60-atasos-sysrq.conf)"; [ "$c" = "kernel.sysrq = 244" ] || H=1
