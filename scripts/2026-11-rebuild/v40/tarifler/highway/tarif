@@ -1,0 +1,19 @@
+# atasOS v40 tarifi: highway 1.4.0 (Google SIMD kutuphanesi, libhwy). YENI: kquickimageeditor 0.7 (Spectacle'in resim duzenleyicisi)
+# HWY>=1.3.0 ZORUNLU ister. Kaynak GitHub arsivi, sha256 Arch ile ayni. Testler/ornekler kapali, contrib acik (Arch gibi).
+name=highway
+version=1.4.0
+release=1
+description="highway 1.4.0 - tasinabilir SIMD kutuphanesi (kquickimageeditor/Spectacle icin)"
+depends=()
+source=(highway-1.4.0.tar.gz)
+
+build() {
+    cd "$srcdir/highway-1.4.0" || exit 1
+    cmake -S . -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib64 -DCMAKE_BUILD_TYPE=Release \
+        -DBUILD_SHARED_LIBS=ON -DBUILD_TESTING=OFF -DHWY_ENABLE_TESTS=OFF -DHWY_ENABLE_EXAMPLES=OFF -DHWY_ENABLE_CONTRIB=ON \
+        -DHWY_SYSTEM_GTEST=OFF || exit 1
+    cmake --build build --parallel "$(nproc)" -- -k 0 || exit 1
+    DESTDIR="$pkgdir" cmake --install build || exit 1
+    ls "$pkgdir"/usr/lib64/libhwy.so.1 >/dev/null && [ -f "$pkgdir/usr/lib64/cmake/hwy/hwy-config.cmake" ] || { echo "libhwy.so.1 / hwy-config.cmake yok"; exit 1; }
+    [ -z "$(find "$pkgdir/usr/lib" -mindepth 1 2>/dev/null)" ] || { echo "/usr/lib'e dosya kondu"; exit 1; }
+}

@@ -125,3 +125,6 @@ a97f75987ee3dfcb2c44aea92cad7c03d8e930ea91af1493e8302c019711ae86  temel/libinput
 608dc9002b45a91d11ed59e352469ecc05e4f58fc1259fc9a9f5b8f0f8348a03  arac/sassc-3.6.2.tar.gz  # GitHub arsivi; sha256 Arch PKGBUILD ile ayni
 3e69fff74fe64f5ba2dfa31f67c6bdf26413342574047437d2ac520d35e9a489  arac/pycairo-1.29.2.tar.gz  # imza Christoph Reiter 0EBF782C5D53F7E5FB02A66746BD761F7A49B0EC; sha256 Arch ile ayni
 142948339c5b971d8f6a8c7099521f6fd319b6fe73d2694b4e6d3310ed28b6e6  arac/libsecret-0.21.8.2.tar.xz  # download.gnome.org; icerik imzali git etiketi 0.21.8.2 (Niels De Graef A7C626E13F9AD776776BD9CA1D8A57CF2E8D36A3, Arch validpgpkeys) ile birebir
+ee8fb9b30eb60850431b4656447080e3737b56e45719c92b67f245950609f86e  arac/opencv-4.14.0.tar.gz  # GitHub arsivi; icerik git etiketi 4.14.0 (0654a42e, Smorkalov 2026-07-17) ile birebir (yalniz export-ignore .git* farki)
+e72241ac9524bb653ae52ced768b508045d4438726a303f10181a38f764a453c  arac/highway-1.4.0.tar.gz  # GitHub arsivi; sha256 Arch highway 1.4.0 ile ayni
+b65f32c44bd126cea5e1b5a6eb7cb0eb517277cb8de06675fa6be624b7da381a  arac/kquickimageeditor-0.7.0.1.tar.xz  # imza Noah Davis 931703E04546328CEE35B5A51F7428FFC412A679 (KDE release-keyring + Arch validpgpkeys); sha256 Arch ile ayni

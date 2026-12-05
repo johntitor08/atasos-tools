@@ -1,0 +1,20 @@
+# atasOS v40 tarifi: kquickimageeditor 0.7.0.1 (KDE QtQuick resim duzenleyici kutuphanesi). YENI: Spectacle 6.6.7 ZORUNLU ister.
+# highway (libhwy) ister. Kaynak download.kde.org; imza Noah Davis (KDE release-keyring), sha256 Arch ile ayni. /usr/lib64.
+name=kquickimageeditor
+version=0.7.0.1
+release=1
+description="kquickimageeditor 0.7.0.1 - Spectacle'in resim duzenleme bileseni"
+depends=()
+source=(kquickimageeditor-0.7.0.1.tar.xz)
+
+build() {
+    cd "$srcdir/kquickimageeditor-0.7.0.1" || exit 1
+    export PKG_CONFIG_PATH=/usr/lib64/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig
+    cmake -S . -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBEXECDIR=libexec -DCMAKE_BUILD_TYPE=Release \
+        -DKDE_INSTALL_USE_QT_SYS_PATHS=ON -DBUILD_TESTING=OFF -DBUILD_QCH=OFF || exit 1
+    cmake --build build --parallel "$(nproc)" -- -k 0 || exit 1
+    DESTDIR="$pkgdir" cmake --install build || exit 1
+    find "$pkgdir" -name 'KQuickImageEditorConfig.cmake' | grep -q . || { echo "KQuickImageEditorConfig.cmake yok"; exit 1; }
+    find "$pkgdir/usr/qml" -path '*kquickimageeditor*' | grep -q . || { echo "QML modulu /usr/qml'de yok"; exit 1; }
+    find "$pkgdir" -name '*.so*' -exec readelf -d {} \; 2>/dev/null | grep -q 'NEEDED.*libhwy' && echo "libhwy'ye bagli" || { echo "libhwy'ye bagli degil"; exit 1; }
+}

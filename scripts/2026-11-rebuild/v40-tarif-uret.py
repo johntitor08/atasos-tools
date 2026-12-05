@@ -170,8 +170,9 @@ if GRUP == 'plasma':
     PL = """aurorae breeze kactivitymanagerd kdecoration kdeplasma-addons kglobalacceld kpipewire kscreenlocker kwayland kwin kwin-x11
     layer-shell-qt libkscreen libksysguard libplasma milou plasma5support plasma-activities plasma-activities-stats plasma-desktop
     plasma-nm plasma-pa plasma-workspace polkit-kde-agent-1 powerdevil qqc2-breeze-style systemsettings xdg-desktop-portal-kde
-    plasma-integration kscreen kde-cli-tools kinfocenter kde-gtk-config breeze-gtk ocean-sound-theme knighttime""".split()
-    # spectacle CIKARILDI (2026-12-02, kullanici): 6.6 OpenCV>=4.7 + KQuickImageEditor ZORUNLU ister; v39'da da yoktu
+    plasma-integration kscreen kde-cli-tools kinfocenter kde-gtk-config breeze-gtk ocean-sound-theme knighttime spectacle""".split()
+    # spectacle: 2026-12-02'de cikarilmisti (OpenCV>=4.7 + KQuickImageEditor ZORUNLU); 2026-12-03 kullanici karariyla GERI:
+    # opencv (core+imgproc) + highway + kquickimageeditor 'arac' blogunda (KF'den sonra, Plasma'dan once)
     GEAR = ['dolphin', 'konsole', 'kate']
     liste = {}
     for t in PL:
@@ -209,7 +210,14 @@ if GRUP == 'plasma':
               'plasma-nm': '-DBUILD_OPENCONNECT=OFF',   # openconnect + QtWebEngine yok
               'konsole': '-DWITH_LIBSSH=OFF'}   # libssh yok; v39 konsole 24.12 de libssh'siz
         # kaynak hazirligi (her degisiklik grep ile dogrulanir; eslesmezse DUR)
-        HAZ = {'plasma-workspace': r"""    # Qt 6.12 / KF 6.32 basliklari <QFileInfo>'yu artik dolayli getirmiyor; iconsmodel.cpp kendisi include etmiyordu
+        HAZ = {'spectacle': r"""    # QR tarama KAPALI (kullanici, 2026-12-04): KF6::PrisonScanner zxing-cpp ister; prison v39 gibi tarayicisiz derlendi.
+    # ExportManager::scanQRCode() bos kalir (QR bulunmamis gibi); diger ozellikler ayni.
+    [ "$(grep -c '^#include <Prison/' src/ExportManager.cpp)" = 2 ] && [ "$(grep -c 'Prison::' src/ExportManager.cpp)" = 1 ] || { echo "Spectacle Prison kullanimi beklenenden farkli"; exit 1; }
+    sed -i -e '/^#include <Prison\//d' -e '/^    auto scan = \[this\] {$/,/^    auto future = QtConcurrent::run(scan);$/d' src/ExportManager.cpp
+    ! grep -q 'Prison' src/ExportManager.cpp && [ "$(grep -A2 '^void ExportManager::scanQRCode()$' src/ExportManager.cpp | tr -d '\n ')" = 'voidExportManager::scanQRCode(){}' ] || { echo "scanQRCode yamasi tutmadi"; exit 1; }
+    sed -i '/^    KF6::PrisonScanner$/d' src/CMakeLists.txt && sed -i 's/ KF6::PrisonScanner//' tests/CMakeLists.txt
+    ! grep -rq 'PrisonScanner' src/CMakeLists.txt tests/CMakeLists.txt || { echo "PrisonScanner baglantisi kaldi"; exit 1; }
+""", 'plasma-workspace': r"""    # Qt 6.12 / KF 6.32 basliklari <QFileInfo>'yu artik dolayli getirmiyor; iconsmodel.cpp kendisi include etmiyordu
     grep -q '^#include <QCollator>$' kcms/icons/iconsmodel.cpp && ! grep -q '^#include <QFileInfo>$' kcms/icons/iconsmodel.cpp || exit 1
     sed -i 's/^#include <QCollator>$/#include <QCollator>\n#include <QFileInfo>/' kcms/icons/iconsmodel.cpp && grep -q '^#include <QFileInfo>$' kcms/icons/iconsmodel.cpp || exit 1
 """, 'kinfocenter': r"""    # atasOS'ta Vulkan YOK (baslik/yukleyici/Mesa surucusu yok; Qt 6.12.1 vulkan'siz) -> vulkan KCM + yardimcisi cikarilir;
@@ -240,4 +248,5 @@ if GRUP == 'plasma':
     print('saglanan cmake adlari:', ' '.join(f'{k}->{v}' for k, v in sorted(saglar.items())))
 
 if GRUP == 'arac':   # elle yazilmis derleme araci tarifleri (breeze-gtk icin); yalniz sira blogu
-    sira_yaz('arac', ['sassc', 'pycairo']); print('arac: sassc pycairo')
+    # sassc/pycairo: YALNIZ derleme araci (ISO'ya girmez). highway/opencv/kquickimageeditor: Spectacle'in CALISMA ZAMANI kutuphaneleri.
+    sira_yaz('arac', ['sassc', 'pycairo', 'highway', 'opencv', 'kquickimageeditor']); print('arac: sassc pycairo highway opencv kquickimageeditor')

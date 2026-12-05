@@ -75,6 +75,9 @@ threadweaver
 # --- arac (uretildi: v40-tarif-uret.py arac)
 sassc
 pycairo
+highway
+opencv
+kquickimageeditor
 # --- plasma (uretildi: v40-tarif-uret.py plasma)
 kdecoration
 aurorae
@@ -113,5 +116,6 @@ plasma-pa
 polkit-kde-agent-1
 powerdevil
 qqc2-breeze-style
+spectacle
 systemsettings
 xdg-desktop-portal-kde

@@ -1,0 +1,33 @@
+# atasOS v40 tarifi: OpenCV 4.14.0 - YALNIZ core + imgproc. YENI: Spectacle 6.6.7 'find_package(OpenCV 4.7 REQUIRED core imgproc)'
+# (ekran goruntusu duzenleme/isaretleme). Diger moduller, Python/Java, GUI, video, CUDA/OpenCL KAPALI.
+# Derleme sirasinda INTERNETTEN INDIRME YOK: IPP/ADE/ITT/... kapali; gunlukte "Downloading" gecerse DUR.
+# Kaynak GitHub arsivi; icerik git etiketi 4.14.0 (0654a42e) ile birebir.
+name=opencv
+version=4.14.0
+release=1
+description="OpenCV 4.14.0 (yalniz core + imgproc) - Spectacle icin"
+depends=()
+source=(opencv-4.14.0.tar.gz)
+
+build() {
+    cd "$srcdir/opencv-4.14.0" || exit 1
+    export PKG_CONFIG_PATH=/usr/lib64/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig
+    cmake -S . -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib64 -DCMAKE_BUILD_TYPE=Release \
+        -DBUILD_LIST=core,imgproc -DBUILD_SHARED_LIBS=ON -DBUILD_TESTS=OFF -DBUILD_PERF_TESTS=OFF -DBUILD_EXAMPLES=OFF \
+        -DBUILD_DOCS=OFF -DBUILD_opencv_apps=OFF -DBUILD_JAVA=OFF -DBUILD_opencv_python3=OFF -DBUILD_opencv_python2=OFF \
+        -DWITH_IPP=OFF -DWITH_ITT=OFF -DWITH_ADE=OFF -DWITH_OPENCL=OFF -DWITH_CUDA=OFF -DWITH_VA=OFF -DWITH_VA_INTEL=OFF \
+        -DWITH_FFMPEG=OFF -DWITH_GSTREAMER=OFF -DWITH_V4L=OFF -DWITH_GTK=OFF -DWITH_QT=OFF -DWITH_OPENGL=OFF \
+        -DWITH_LAPACK=OFF -DWITH_EIGEN=OFF -DWITH_PROTOBUF=OFF -DWITH_TBB=OFF -DWITH_OPENEXR=OFF -DWITH_KLEIDICV=OFF \
+        -DOPENCV_GENERATE_PKGCONFIG=ON -DOPENCV_ENABLE_NONFREE=OFF -DINSTALL_TESTS=OFF -DINSTALL_C_EXAMPLES=OFF \
+        2>&1 | tee cmake.log; [ "${PIPESTATUS[0]}" = 0 ] || exit 1
+    # gercek indirme: ocv_download dosyalari .cache/'e koyar ve "Downloading"/"Download:" yazar. ("ocv_init_download: ... will be
+    # downloaded ... by default" yalniz bilgi satiri - 2026-12-03 ilk denemede yanlis alarm verdi; .cache/ ve icindeki .gitignore'u cmake KENDISI olusturur - indirme degil)
+    { [ -n "$(find .cache -type f ! -name .gitignore 2>/dev/null)" ] || grep -qE '(IPPICV|ADE|TBB|FFMPEG|[A-Za-z]+): Download|^-- Downloading|ocv_download: .*[Dd]ownloading' cmake.log; } \
+        && { echo "OpenCV yapilandirmada INDIRME yapti"; ls .cache 2>/dev/null | head; grep -iE 'download' cmake.log | head -5; exit 1; }
+    cmake --build build --parallel "$(nproc)" -- -k 0 || exit 1
+    DESTDIR="$pkgdir" cmake --install build || exit 1
+    for l in libopencv_core.so.414 libopencv_imgproc.so.414; do [ -e "$pkgdir/usr/lib64/$l" ] || { echo "$l yok"; ls "$pkgdir/usr/lib64" | head; exit 1; }; done
+    [ "$(ls "$pkgdir"/usr/lib64/libopencv_*.so.4.14.0 | wc -l)" = 2 ] || { echo "core+imgproc disinda modul derlendi"; ls "$pkgdir"/usr/lib64/libopencv_*; exit 1; }
+    [ -f "$pkgdir/usr/lib64/cmake/opencv4/OpenCVConfig.cmake" ] || { echo "OpenCVConfig.cmake yok"; exit 1; }
+    d=$(cd "$pkgdir" && find . ! -type d | sed 's|^\./||' | grep -vE '^usr/(bin|lib64|include|share)/' || true); [ -z "$d" ] || { echo "izinsiz dizin:"; echo "$d" | head; exit 1; }
+}
