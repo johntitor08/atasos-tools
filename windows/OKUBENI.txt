@@ -1,0 +1,43 @@
+atasOS'u USB BELLEK OLMADAN, Windows'un yanına kurmak
+
+Gerekenler: UEFI bilgisayar (2012 sonrası hemen hepsi), en az 8 GB RAM,
+en az 34 GB boş disk alanı (4 GB ATASOS bölümü + en az 30 GB atasOS).
+Önemli dosyalarınızı önce yedekleyin. BitLocker açıksa kurtarma anahtarını
+kaydedin: https://account.microsoft.com/devicekey
+
+1. ATASOS BÖLÜMÜNÜ AÇIN (Disk Yönetimi)
+   - Başlat'a sağ tıklayın > Disk Yönetimi.
+   - C: bölümüne sağ tıklayın > Birimi Küçült.
+     "Küçültülecek alan miktarı": en az 35000 MB (4 GB ATASOS + 30 GB atasOS). > Küçült.
+   - Açılan "Ayrılmamış" alana sağ tıklayın > Yeni Basit Birim:
+       Birim boyutu: 4096 MB
+       Sürücü harfi: herhangi biri
+       Dosya sistemi: FAT32, Birim etiketi: ATASOS, Hızlı biçimlendir: işaretli
+   - Kalan alan "Ayrılmamış" KALSIN: atasOS oraya kurulacak.
+
+2. HAZIRLIK BETİĞİNİ ÇALIŞTIRIN
+   - atasOS ISO dosyasına çift tıklayın (yeni bir sürücü olarak açılır).
+   - İçindeki "windows" klasöründe atasos-windows-hazirla.cmd dosyasına çift
+     tıklayın ve yönetici iznini onaylayın. ("Windows bilgisayarınızı korudu"
+     derse: Ek bilgi > Yine de çalıştır.)
+   - Betik her şeyi denetler, ne yapacağını yazar ve "evet" yazmanızı bekler.
+
+3. SECURE BOOT'U KAPATIN ve YENİDEN BAŞLATIN
+   - BIOS/UEFI ayarlarında (açılışta genellikle F2, F10, Del ya da Esc)
+     Secure Boot: Disabled.
+   - Açılış bir kereliğine "atasOS Kurulum"dan olur. Gelmezse açılış menüsünden
+     (genellikle F12, F11, F9 ya da Esc) "atasOS Kurulum"u seçin.
+
+4. KURULUM
+   - atasOS kendini RAM'e kopyalar (1-2 dakika), canlı masaüstü açılır.
+   - Masaüstündeki "atasOS Kur" > Disk Bölümleme: "Bölüm değiştir" seçin ve
+     Windows diskindeki BOŞ ALAN'a tıklayın.
+   - Windows (NTFS), ATASOS (FAT32) ve EFI bölümlerini SEÇMEYİN. Son onay
+     penceresinde yalnız boş alanın kullanıldığını görün; değilse "Geri".
+
+5. SONRASI
+   - Açılışta atasOS menüsü gelir; Windows da bu menüdedir.
+   - ATASOS bölümü artık gerekmez: Windows'ta Disk Yönetimi > ATASOS > Birimi Sil.
+   - "atasOS Kurulum" açılış girdisini silmek için: atasos-windows-geri-al.cmd
+
+Rehber: https://github.com/johntitor08/atasos-tools/blob/main/docs/REHBER.md

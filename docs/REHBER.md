@@ -4,11 +4,11 @@
 bilinmesi gerekenler.
 
 **İndir:** <https://archive.org/details/atasos-live>
-(doğrudan bağlantı: [atasos-live-v41.iso](https://archive.org/download/atasos-live/atasos-live-v41.iso),
-2,9 GB; önceki sürümler v40, v39 ve v38 de aynı sayfada)
+(doğrudan bağlantı: [atasos-live-v42.iso](https://archive.org/download/atasos-live/atasos-live-v42.iso),
+2,9 GB; önceki sürümler v41, v40, v39 ve v38 de aynı sayfada)
 
 ```
-sha256  3a30376c238175d6cf22ea9c41deb84513b5e955c15a9707422b5cbb0830b28a  atasos-live-v41.iso
+sha256  ce4142178ec0fb1692a46ed01691777c1ad23951cca16f988865327f86f32dba  atasos-live-v42.iso
 ```
 
 ## İçindekiler
@@ -17,6 +17,7 @@ sha256  3a30376c238175d6cf22ea9c41deb84513b5e955c15a9707422b5cbb0830b28a  atasos
 2. [Gereksinimler](#2-gereksinimler)
 3. [İndirme ve doğrulama](#3-i̇ndirme-ve-doğrulama)
 4. [USB belleğe yazma](#4-usb-belleğe-yazma)
+   - [USB olmadan kurulum (Windows'tan ya da Linux'tan)](#4b-usb-olmadan-kurulum)
 5. [Canlı oturumu açma](#5-canlı-oturumu-açma)
 6. [Kurulum](#6-kurulum)
 7. [İlk açılış](#7-i̇lk-açılış)
@@ -61,26 +62,26 @@ Hem BIOS hem UEFI bilgisayarlarda açılır.
 - Ses: HDMI ses ve standart HD Audio kartları. Kamera (UVC).
 
 Gerçek donanımda yalnızca geliştiricinin dizüstü bilgisayarında denenmiştir;
-kurulum testleri sanal makinede yapılmıştır. v40 ve v41 (Plasma 6.6) henüz
-gerçek donanımda denenmedi.
+kurulum testleri sanal makinede yapılmıştır. v42, geliştiricinin dizüstünde
+(Huawei, Intel, 3000×2000) USB'siz, ISO dosyasından kurularak açıldı.
 
 ## 3. İndirme ve doğrulama
 
 ISO'yu ve `.sha256` dosyasını aynı klasöre indirin:
 
 ```bash
-wget https://archive.org/download/atasos-live/atasos-live-v41.iso
-wget https://archive.org/download/atasos-live/atasos-live-v41.iso.sha256
-sha256sum -c atasos-live-v41.iso.sha256
+wget https://archive.org/download/atasos-live/atasos-live-v42.iso
+wget https://archive.org/download/atasos-live/atasos-live-v42.iso.sha256
+sha256sum -c atasos-live-v42.iso.sha256
 ```
 
-`atasos-live-v41.iso: OK` (Türkçe sistemlerde `TAMAM`) görmelisiniz. Başka bir
+`atasos-live-v42.iso: OK` (Türkçe sistemlerde `TAMAM`) görmelisiniz. Başka bir
 şey çıkarsa dosya bozuk inmiştir; yeniden indirin.
 
 Windows'ta PowerShell ile:
 
 ```powershell
-Get-FileHash .\atasos-live-v41.iso -Algorithm SHA256
+Get-FileHash .\atasos-live-v42.iso -Algorithm SHA256
 ```
 
 Çıkan değer yukarıdaki sha256 ile aynı olmalı.
@@ -95,7 +96,7 @@ Get-FileHash .\atasos-live-v41.iso -Algorithm SHA256
 disk). Sonra:
 
 ```bash
-sudo dd if=atasos-live-v41.iso of=/dev/sdX bs=4M status=progress oflag=sync
+sudo dd if=atasos-live-v42.iso of=/dev/sdX bs=4M status=progress oflag=sync
 ```
 
 `/dev/sdX` yerine USB belleğin adını yazın (bölüm değil disk: `sdb1` değil
@@ -108,11 +109,55 @@ yazdırır ve `evet` onayı ister; yazmadan önce ISO'nun sha256'sını, yazdık
 sonra USB'den geri okuyarak yazılanı doğrular:
 
 ```bash
-sudo bash atasos-61-usb-yaz.sh atasos-live-v41.iso
+sudo bash atasos-61-usb-yaz.sh atasos-live-v42.iso
 ```
 
 **Windows:** [Rufus](https://rufus.ie) ya da balenaEtcher kullanın. Rufus
 sorarsa **DD kipi**ni seçin (ISO kipi değil).
+
+## 4b. USB olmadan kurulum
+
+USB girişi olmayan ya da USB'den açılmayan bilgisayarlar için (v42'den itibaren).
+Sistem açılışta kendini RAM'e kopyalar ve kaynağı bırakır; kurulum programı diske
+bu yüzden güvenle yazabilir. **En az 8 GB RAM** ve **UEFI** gerekir; Secure Boot
+kapalı olmalı.
+
+**Windows'tan:** ISO'yu Windows'ta indirin, çift tıklayıp açın ve içindeki
+`windows\OKUBENI.txt` dosyasındaki adımları izleyin. Kısaca:
+
+1. Disk Yönetimi'nde C:'yi küçültün; açılan alanda **4096 MB FAT32** bir bölüm
+   açın, etiketi **ATASOS** olsun. Kalan alanı (en az 30 GB) **Ayrılmamış**
+   bırakın.
+2. ISO'daki `windows\atasos-windows-hazirla.cmd` dosyasını çalıştırın (yönetici
+   izni ister). Betik UEFI, Secure Boot, BitLocker, RAM ve bölümü denetler, ne
+   yapacağını yazıp `evet` bekler; dosyaları kopyalayıp sha256 ile doğrular ve
+   açılış listesine **bir kerelik** "atasOS Kurulum" girdisi ekler. Windows'un
+   kendi açılış girdisine dokunmaz.
+3. Secure Boot'u kapatıp yeniden başlatın. Kurulumda **Bölümü başkasıyla
+   değiştir** → **Boş Alan**'ı seçin.
+
+Geri almak için `windows\atasos-windows-geri-al.cmd`. BitLocker açıksa kurtarma
+anahtarını önceden kaydedin. (Windows tarafındaki betik henüz gerçek Windows'ta
+denenmedi; takılırsa ekran görüntüsüyle bildirin.)
+
+**Linux'tan:** ISO dosyasını ext4 bir bölüme koyup mevcut GRUB'a bir girdi
+ekleyin (`/etc/grub.d/40_custom` sonuna, ardından `sudo update-grub`):
+
+```
+menuentry "atasOS Kurulum (ISO dosyasindan, RAM)" {
+    insmod part_gpt
+    insmod ext2
+    insmod loopback
+    insmod iso9660
+    search --no-floppy --fs-uuid --set=root <ISO'nun bölümünün UUID'si>
+    loopback loop /atasos-live-v42.iso
+    linux (loop)/boot/vmlinuz atasos.iso=/atasos-live-v42.iso atasos.ram=1
+    initrd (loop)/boot/initramfs.img
+}
+```
+
+`atasos.iso=` yolu, ISO'nun o bölümün kökünden itibaren yoludur. `atasos.ram=1`
+olmadan sistem ISO'dan çalışır ama kurulum programı kapalı kalır.
 
 ## 5. Canlı oturumu açma
 
@@ -198,8 +243,12 @@ başka bir Linux) varsa adlarıyla gösterilir. Sonra seçeneklerden birini seç
   - Windows bölümünü küçültecekseniz önce Windows'ta **Hızlı başlatma**yı
     kapatın ve BitLocker açıksa askıya alın; aksi halde bölüm küçültülemez ya da
     Windows açılmayabilir.
+  - **Windows (NTFS) bölümleri için bu seçenek çıkmaz:** atasOS'ta NTFS'yi
+    küçültecek araç yoktur. Yer açmayı Windows'ta Disk Yönetimi'yle yapın, sonra
+    **Bölüm değiştir** ile **Boş Alan**'ı seçin.
 - **Bölüm değiştir:** var olan bir bölümün yerine atasOS kurulur; o bölümdeki
-  veriler silinir.
+  veriler silinir. Çubukta **Boş Alan**'a tıklarsanız atasOS ayrılmamış alana
+  kurulur; hiçbir bölüm silinmez.
 - **Elle bölümleme:** bölümleri kendiniz oluşturursunuz. Gerekenler:
   - kök bölüm `/`, **ext4**, en az 13 GB;
   - UEFI bilgisayarlarda bir EFI bölümü, `/boot/efi` olarak bağlı (FAT32, var
@@ -323,6 +372,12 @@ açılışta 3 saniye boyunca hangisini başlatacağınızı sorar. Sonradan ba�
 sistem kurarsanız atasOS'ta `sudo grub-mkconfig -o /boot/grub/grub.cfg`
 çalıştırın; menü kendiliğinden yeniden görünür.
 
+**v41 ve öncesi:** UEFI'deki Windows atasOS menüsüne eklenmez (Windows'u açmak
+için açılışta F12 ile **Windows Boot Manager**'ı seçin) ve yukarıdaki komut
+Türkçe sistemde "biçim karakteri geçersiz" hatasıyla durur; komutu
+`sudo LC_ALL=C grub-mkconfig -o /boot/grub/grub.cfg` olarak çalıştırın. v42'de
+ikisi de düzeltildi.
+
 ## 9. Paketler ve güncelleme
 
 v36'dan itibaren atasOS'un **imzalı bir güncelleme kanalı** vardır: paketler
@@ -423,7 +478,8 @@ başlatın.
 | **Steam** doğrudan kurulamaz (32 bit kütüphane yok) | Flatpak ile kurulur; bkz. [Flatpak ve Steam](#flatpak-ve-steam). |
 | **Güncelleme kanalı** Qt / KDE Frameworks / Plasma içermez | Çekirdek ve temel paketler **Sistemi Güncelle** ile güncellenir; Plasma 6.6 (v40) için yeni ISO gerekir. Firefox menüden güncellenir. Bkz. [Paketler ve güncelleme](#9-paketler-ve-güncelleme). |
 | **Disk şifreleme** (LUKS) yok | Initramfs olmadığı için şifreli kök açılamaz; v36'da seçenek gizlendi. |
-| Gerçek donanımda **sınırlı test** | Kurulum testleri sanal makinede yapıldı; v40 ve v41 henüz gerçek donanımda denenmedi. Sorun bildirirseniz düzeltilir. |
+| Gerçek donanımda **sınırlı test** | v42 geliştiricinin dizüstünde kurulup açıldı; diğer testler sanal makinede yapıldı. Windows'tan kurulum betiği gerçek Windows'ta henüz denenmedi. Sorun bildirirseniz düzeltilir. |
+| **v41 ve öncesi**: kullanıcı adı `eren` seçilirse hesap silinir | Kurulum sonrası temizlik eski geliştirme hesaplarını siliyordu; giriş ekranında kullanıcı görünmez. v42'de düzeltildi; v41 ile kuruyorsanız başka bir kullanıcı adı seçin. |
 
 Sorun bildirmek için: <https://github.com/johntitor08/atasos-tools/issues>.
 Mümkünse bilgisayar modelini ve şu komutların çıktısını ekleyin:
@@ -471,7 +527,7 @@ numaralı betiklerle yapılır
 derler. Initramfs kullanılmaz: açılış için gereken sürücüler (NVMe, SATA,
 ext4…) çekirdeğe gömülüdür.
 
-**Canlı ISO** (`atasos-81-v36-iso.sh`; güncel sürüm `atasos-118-v41-iso.sh`):
+**Canlı ISO** (`atasos-81-v36-iso.sh`; güncel sürüm `atasos-120-v42-iso.sh`):
 
 1. Kaynak bölüm salt okunur kullanılır; ISO'ya özel değişiklikler bir overlay
    katmanında yapılır (canlı kullanıcı, otomatik giriş, kurulum programı
@@ -489,7 +545,7 @@ ext4…) çekirdeğe gömülüdür.
    ([`atasos-calamares-3.3.14.patch`](../scripts/2026-11-rebuild/atasos-calamares-3.3.14.patch))
    aynı overlay içinde derlenir; kaynak sisteme yine dokunulmaz.
 
-**Yayın.** `atasos-63-archive-yukle.sh` (güncel: `atasos-119-v41-archive-yukle.sh`)
+**Yayın.** `atasos-63-archive-yukle.sh` (güncel: `atasos-121-v42-archive-yukle.sh`)
 ISO'yu archive.org'a yükler, indirme adresini ve sha256'yı doğrular. v39'dan
 itibaren eski sürümler silinmez, yedek olarak indirilebilir kalır.
 
@@ -505,7 +561,8 @@ son bir onay ister.
 
 | Sürüm | Tarih | Değişiklikler |
 |---|---|---|
-| **v41** | 2026-12-05 | **PrintScreen** ile ekran görüntüsü (Spectacle 6.6.7; QR kod tarama yok). Kurulum programı penceresi atasOS koyu temasıyla açılır (önceden beyazdı). **atasOS'a Hoş Geldin** penceresi ekranın ortasında ve tam boyda açılır (önceden sol üste kayıp masaüstündeki "atasOS Kur" simgesini kapatabiliyor, alt satırı kesiliyordu; atasos-masaustu 1.5). |
+| **v42** | 2026-12-06 | **USB olmadan kurulum:** Windows'tan (ISO'daki `windows\` betikleri; ATASOS bölümü + bir kerelik açılış girdisi) ya da Linux'tan (GRUB ile ISO dosyasından); sistem RAM'e kopyalanır. Kurulan sistemin açılış menüsünde **Windows artık görünür** (UEFI'de hiç eklenmiyordu); Türkçe sistemde `grub-mkconfig` çalışır; menüde atasOS'un kendi kopyası çıkmaz. Kurulumda seçilen kullanıcı adı `eren` olunca hesabın silinmesi düzeltildi. Canlı oturumda WiFi'ye bağlanmak parola istemez. ISO'da Joliet adları (Windows'ta doğru dosya adları). |
+| v41 | 2026-12-05 | **PrintScreen** ile ekran görüntüsü (Spectacle 6.6.7; QR kod tarama yok). Kurulum programı penceresi atasOS koyu temasıyla açılır (önceden beyazdı). **atasOS'a Hoş Geldin** penceresi ekranın ortasında ve tam boyda açılır (önceden sol üste kayıp masaüstündeki "atasOS Kur" simgesini kapatabiliyor, alt satırı kesiliyordu; atasos-masaustu 1.5). |
 | v40 | 2026-12-03 | KDE yığını yenilendi: **Qt 6.12.1 LTS**, **KDE Frameworks 6.32**, **Plasma 6.6.7 LTS** (X11 oturumu), Dolphin/Konsole/Kate 26.08.3. Qt uygulamalarından **yazıcıya yazdırma** (CUPS) ve **ses/video** (FFmpeg). Yeni: Bilgi Merkezi, ekran ayarları (kscreen), GTK uygulamalarında Breeze görünümü (kde-gtk-config + breeze-gtk), gece ışığı, takvimde resmî tatiller, bildirim sesleri; KWallet parola saklama libsecret ile. Wayland 1.26, libinput 1.32. Not: PrintScreen tuşu için ekran görüntüsü aracı (Spectacle) yok. v39 ve öncesindeki kurulumlar "Sistemi Güncelle" ile KDE 6.6'ya geçmez. |
 | v39 | 2026-12-01 | Güncelleme kanalındaki tüm paketler hazır kurulu (OpenSSL 3.5.9, curl 8.23.0, zlib 1.4, GnuTLS 3.8.14, NSS 3.134, SQLite 3.54.1, Python 3.13.18, Git 2.56.1, OpenSSH 10.6p2, FFmpeg 7.1.5, X.Org 21.1.26, PipeWire 1.2.8, polkit 128; Konsole, Dolphin ve KCoreAddons güvenlik yamaları). Çekirdek **6.18.65-atas9** (6.18 LTS; WireGuard/WARP desteği). Dizüstünde **pil göstergesi** (UPower). Grafik parola penceresi. Firefox 161. Kurulan sistem, elektrik kesintisi ya da donma gibi temiz olmayan bir kapanıştan sonra da açılır (kök bölüm okuma-yazma bağlanır). SysRq (REISUB) açık. |
 | v38 | 2026-11-19 | ISO'da hazır kullanıcı hesabı ve parola dosyası yedeği yok (canlı kullanıcı açılışta bellekte oluşturulur); canlı oturumda "Sistemi Güncelle" parolasız; %200 ölçekte Firefox yazı boyutu düzeltildi. |
@@ -520,4 +577,4 @@ son bir onay ister.
 | v29 | 2026-11-07 | Disk silinmesinin ardından yeniden kurulan sistemden ilk ISO. |
 | v13–v20 | 2026-07 – 2026-09 | İlk canlı ISO'lar ve Calamares kurulumu. |
 
-İndirilebilen sürümler: v41 (en son), v40, v39 ve v38.
+İndirilebilen sürümler: v42 (en son), v41, v40, v39 ve v38.
