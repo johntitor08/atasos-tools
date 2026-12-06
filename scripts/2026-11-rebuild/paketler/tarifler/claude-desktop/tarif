@@ -3,12 +3,16 @@
 # .deb oldugu gibi acilir; ikili dosyalara dokunulmaz. Yalniz:
 #   - chrome-sandbox setuid root (4755) olmali, yoksa Electron acilmaz
 #   - .desktop Exec'ine --ozone-platform-hint=auto: X11 oturumunda X11, Wayland'de Wayland secer
+#   - release 2: .desktop Exec'i 'env GDK_SCALE=1' ile baslar. atasos-hidpi.sh %200'de GDK_SCALE=2 + Xft.dpi 192 verir;
+#     Chromium/Electron ikisini carpar (2x2 = 4x) ve GDK_DPI_SCALE'i yok sayar. GDK_SCALE=1 ile olcek yalniz Xft.dpi'dan
+#     gelir (2x). %100'de GDK_SCALE zaten yok, etkisi olmaz. Sabit --force-device-scale-factor=2 yerine bu: ekran olcegini izler.
+#     (2026-12-06, 3000x2000 eDP: bayraksiz 4x, GDK_SCALE=1 ile dogru; GDK_DPI_SCALE=0.5 Electron'u DUZELTMIYOR)
 #   - apt'ye ozgu dosyalar (etc/apt) atilir
 # UYARI: Anthropic'in kapali kaynak ikilisi. Kendi makinelerinde kullan; herkese acik ISO/depoya koymadan
 #        once dagitim izni olup olmadigini kontrol et.
 name=claude-desktop
 version=5.11492.5
-release=1
+release=2
 description="Claude Desktop (Anthropic, Linux beta)"
 depends=(nspr nss libcups atasos-xdg-open)
 source=(claude-desktop_5.11492.5_amd64.deb)
@@ -26,5 +30,10 @@ build() {
     for d in "$pkgdir"/usr/share/applications/*.desktop; do
         [ -f "$d" ] || continue
         grep -q 'ozone-platform' "$d" || sed -i 's|^Exec=\([^ ]*claude-desktop\)|Exec=\1 --ozone-platform-hint=auto|' "$d"
+        sed -i '/^Exec=[^ ]*claude-desktop/ s|^Exec=|Exec=env GDK_SCALE=1 |' "$d"
+        # her claude-desktop Exec satiri (sag tik eylemleri dahil) env GDK_SCALE=1 ile baslamali
+        if grep '^Exec=' "$d" | grep 'claude-desktop' | grep -qv '^Exec=env GDK_SCALE=1 '; then
+            echo "GDK_SCALE=1 eklenemedi: $d"; grep -n '^Exec=' "$d"; exit 1
+        fi
     done
 }
