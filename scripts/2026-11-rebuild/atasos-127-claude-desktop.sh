@@ -17,7 +17,7 @@ S=/usr/lib/claude-desktop
 SUR=$(dpkg-query -W -f='${Version}' claude-desktop 2>/dev/null)
 [ -n "$SUR" ] && [ -x $S/claude-desktop ] || { echo "HATA: Kubuntu'da claude-desktop kurulu degil"; exit 1; }
 dpkg --verify claude-desktop 2>/dev/null | grep -v ' c ' | grep -q . && { echo "HATA: Kubuntu'daki claude-desktop dosyalari pakettekinden farkli (dpkg --verify). Hicbir sey yapilmadi."; exit 1; }
-[ "$(blkid -o value -s UUID $D)" = 2b3483fb-ae2b-4775-bf88-716d07290f01 ] || { echo "HATA: $D beklenen v42 kurulumu degil (UUID). Hicbir sey yapilmadi."; exit 1; }
+[ "$(blkid -o value -s UUID $D)" = 1fd3119c-6709-4682-829e-0df8eb837ebb ] || { echo "HATA: $D beklenen v42 kurulumu degil (UUID). Hicbir sey yapilmadi."; exit 1; }
 grep -q "^$D " /proc/mounts && { echo "HATA: $D zaten bagli; once ayir. Hicbir sey yapilmadi."; exit 1; }
 mkdir -p $M
 mount $D $M || { echo "HATA: $D baglanamadi"; exit 1; }
