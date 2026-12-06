@@ -136,9 +136,12 @@ kapalı olmalı.
 3. Secure Boot'u kapatıp yeniden başlatın. Kurulumda **Bölümü başkasıyla
    değiştir** → **Boş Alan**'ı seçin.
 
-Geri almak için `windows\atasos-windows-geri-al.cmd`. BitLocker açıksa kurtarma
-anahtarını önceden kaydedin. (Windows tarafındaki betik henüz gerçek Windows'ta
-denenmedi; takılırsa ekran görüntüsüyle bildirin.)
+Kurulumdan sonra `windows\atasos-windows-geri-al.cmd` ile "atasOS Kurulum"
+girdisini kaldırabilir, ATASOS bölümünü Disk Yönetimi'nde silip C:'ye
+ekleyebilirsiniz (Birimi Sil, sonra C: → Birimi Genişlet). BitLocker açıksa
+kurtarma anahtarını önceden kaydedin; Windows'ta **Hızlı başlatma**yı kapatın.
+(2026-12-06: gerçek bir UEFI Windows bilgisayarda baştan sona denendi; kurulan
+sistemin menüsünde Windows görünüyor.)
 
 **Linux'tan:** ISO dosyasını ext4 bir bölüme koyup mevcut GRUB'a bir girdi
 ekleyin (`/etc/grub.d/40_custom` sonuna, ardından `sudo update-grub`):
@@ -478,7 +481,7 @@ başlatın.
 | **Steam** doğrudan kurulamaz (32 bit kütüphane yok) | Flatpak ile kurulur; bkz. [Flatpak ve Steam](#flatpak-ve-steam). |
 | **Güncelleme kanalı** Qt / KDE Frameworks / Plasma içermez | Çekirdek ve temel paketler **Sistemi Güncelle** ile güncellenir; Plasma 6.6 (v40) için yeni ISO gerekir. Firefox menüden güncellenir. Bkz. [Paketler ve güncelleme](#9-paketler-ve-güncelleme). |
 | **Disk şifreleme** (LUKS) yok | Initramfs olmadığı için şifreli kök açılamaz; v36'da seçenek gizlendi. |
-| Gerçek donanımda **sınırlı test** | v42 geliştiricinin dizüstünde kurulup açıldı; diğer testler sanal makinede yapıldı. Windows'tan kurulum betiği gerçek Windows'ta henüz denenmedi. Sorun bildirirseniz düzeltilir. |
+| Gerçek donanımda **sınırlı test** | v42 geliştiricinin dizüstünde (ISO dosyasından) ve bir UEFI Windows bilgisayarda (Windows'tan, USB'siz) kurulup açıldı; diğer testler sanal makinede yapıldı. Sorun bildirirseniz düzeltilir. |
 | **v41 ve öncesi**: kullanıcı adı `eren` seçilirse hesap silinir | Kurulum sonrası temizlik eski geliştirme hesaplarını siliyordu; giriş ekranında kullanıcı görünmez. v42'de düzeltildi; v41 ile kuruyorsanız başka bir kullanıcı adı seçin. |
 
 Sorun bildirmek için: <https://github.com/johntitor08/atasos-tools/issues>.
