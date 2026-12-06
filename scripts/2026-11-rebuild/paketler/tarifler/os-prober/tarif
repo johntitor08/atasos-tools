@@ -1,0 +1,55 @@
+# atasOS tarifi: os-prober 1.85 (Debian kaynagi) - KANALA ILK KEZ (21. parti). Once atasos-46 ile atspkg'siz kurulmustu.
+# Duzeltmeler (v42 ISO'sunda da var; kurulu v41 ve oncesi icin kanaldan):
+#  1) UEFI alt denetimleri (mounted/efi/10elilo, 20microsoft) KURULMAMISTI (atasos-46 alt klasoru atlamisti) ->
+#     UEFI bilgisayarda Windows kurulan atasOS'un GRUB menusune HIC eklenmiyordu.
+#  2) os-prober ve linux-boot-prober her zaman LC_ALL=C: tr_TR'de "grep -i efi" EFI'yi bulmaz (i'nin buyugu I degil).
+#  3) os-prober: initramfs yok, /proc/mounts koku /dev/root gosterir -> calisan atasOS kendini "baska sistem" diye listeliyordu.
+#  Kanca: /etc/default/grub'a "export LC_ALL=C" (tr ceviri sirali printf bicimi grub-mkconfig'i durduruyordu) + menuyu yeniden uretir.
+name=os-prober
+version=1.85
+release=2
+description="os-prober 1.85 - diger isletim sistemlerini bulur (UEFI Windows dahil; Turkce yerel ayar duzeltmeli)"
+depends=()
+source=(os-prober_1.85.tar.xz)
+
+build() {
+    cd "$srcdir/os-prober-1.85" || exit 1
+    make newns || exit 1
+    D="$pkgdir"
+    install -Dm755 os-prober "$D/usr/bin/os-prober"
+    install -Dm755 linux-boot-prober "$D/usr/bin/linux-boot-prober"
+    install -Dm755 newns "$D/usr/lib/os-prober/newns"
+    install -Dm644 common.sh "$D/usr/share/os-prober/common.sh"
+    install -d "$D/var/lib/os-prober"
+    for p in os-probes os-probes/mounted os-probes/init linux-boot-probes linux-boot-probes/mounted; do
+        install -d "$D/usr/lib/$p"
+        for f in $p/common/* $p/x86/*; do [ -f "$f" ] && install -m755 "$f" "$D/usr/lib/$p/"; done
+    done
+    install -m755 os-probes/mounted/powerpc/20macosx "$D/usr/lib/os-probes/mounted/"
+    # 1) UEFI alt denetimleri
+    install -d "$D/usr/lib/os-probes/mounted/efi"
+    install -m755 os-probes/mounted/x86/efi/10elilo os-probes/mounted/x86/efi/20microsoft "$D/usr/lib/os-probes/mounted/efi/"
+    # 2) + 3) yamalar (sabit metin; capa satirlari tam bir kez bulunmali)
+    printf '%s\n' '# atasOS: Turkce yerel ayarda "grep -i" i/I eslesmez (EFI, Microsoft bulunmaz) -> her zaman C.' 'export LC_ALL=C' > ../lc.yama
+    printf '%s\n' \
+      '# atasOS: kok root=PARTUUID ile baglanir, /proc/mounts onu /dev/root gosterir -> gercek aygit eklenir (kendini listelemesin)' \
+      'if grep -q "^/dev/root " "$OS_PROBER_TMP/mounted-map" || ! grep -q " / " "$OS_PROBER_TMP/mounted-map"; then' \
+      '	kokaygit="$(findmnt -nvo SOURCE / 2>/dev/null || true)"' \
+      '	if [ -b "$kokaygit" ]; then' \
+      '		echo "$(mapdevfs "$kokaygit") / $(findmnt -nvo FSTYPE / 2>/dev/null || true)" >>"$OS_PROBER_TMP/mounted-map"' \
+      '	fi' \
+      'fi' > ../kok.yama
+    ekle() { # $1 dosya, $2 capa satiri (tam esit), $3 eklenecek dosya
+        [ "$(awk -v c="$2" '$0==c{n++} END{print n+0}' "$1")" = 1 ] || { echo "capa bulunamadi/birden fazla: $1: $2"; exit 1; }
+        awk -v c="$2" -v y="$3" '{print} $0==c{while((getline s < y)>0) print s}' "$1" > "$1.yeni" && cat "$1.yeni" > "$1" && rm -f "$1.yeni"
+    }
+    ekle "$D/usr/bin/os-prober" 'set -e' ../lc.yama
+    ekle "$D/usr/bin/os-prober" 'grep "^/dev/" /proc/mounts | parse_proc_mounts >"$OS_PROBER_TMP/mounted-map" || true' ../kok.yama
+    ekle "$D/usr/bin/linux-boot-prober" '#!/bin/sh' ../lc.yama
+    for f in usr/bin/os-prober usr/bin/linux-boot-prober usr/lib/os-probes/mounted/efi/20microsoft usr/lib/os-probes/mounted/05efi; do
+        sh -n "$D/$f" || { echo "sozdizimi hatasi: $f"; exit 1; }
+    done
+    [ "$(grep -cx 'export LC_ALL=C' "$D/usr/bin/os-prober")" = 1 ] && [ "$(grep -cx 'export LC_ALL=C' "$D/usr/bin/linux-boot-prober")" = 1 ] \
+        && grep -q 'kokaygit="$(findmnt -nvo SOURCE /' "$D/usr/bin/os-prober" && grep -q 'bootmgfw.efi' "$D/usr/lib/os-probes/mounted/efi/20microsoft" \
+        || { echo "os-prober yamalari beklenen degil"; exit 1; }
+}

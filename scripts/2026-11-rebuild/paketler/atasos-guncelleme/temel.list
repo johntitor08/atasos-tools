@@ -2,6 +2,7 @@
 # atasos-guncelle bunlari depoda varsa ilk kez kurar; sonra 'atspkg yukselt' gunceller.
 # 1.11: polkit-kde-agent ISO'da hic yoktu; buradan ilk kez kurulur (grafik parola penceresi).
 # 1.16: upower ISO'da hic yoktu; buradan ilk kez kurulur (Plasma pil gostergesi).
+# 1.17: os-prober (once atspkg'siz kuruluydu): UEFI Windows + Turkce yerel ayar duzeltmesi; kanca GRUB menusunu yeniden uretir.
 openssl
 curl
 sudo
@@ -46,3 +47,4 @@ kcoreaddons
 konsole
 dolphin
 upower
+os-prober

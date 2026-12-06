@@ -1,0 +1,30 @@
+# os-prober kurulum kancasi: /etc/default/grub'a "export LC_ALL=C" + GRUB menusunu yeniden uret (Windows/diger sistemler girsin).
+# Yalniz KENDI GRUB menusu olan kurulu sistemde; 82 derleme katmani, chroot ve canli ortamda GRUB'a dokunulmaz.
+chroot_ici() {
+    local a b
+    a=$(stat -c %d:%i / 2>/dev/null); b=$(stat -c %d:%i /proc/1/root/. 2>/dev/null) || return 0
+    [ "$a" != "$b" ]
+}
+kurulum_sonrasi() {
+    local G=/etc/default/grub C=/boot/grub/grub.cfg
+    [ -e /run/atasos-82-katman ] && { echo "derleme katmani: GRUB atlandi"; return 0; }
+    chroot_ici && { echo "chroot icinde: GRUB menusu bu sistemin kendi acilisinda/guncellemesinde uretilir (dokunulmadi)"; return 0; }
+    if [ -x /usr/bin/calamares ] && [ -e /usr/share/applications/calamares.desktop ]; then echo "canli ortam: GRUB atlandi"; return 0; fi
+    # tr ceviri "%2$s ustunde %1$s bulundu": sh printf sirali bicimi bilmez -> grub-mkconfig os-prober bir sey bulunca durur
+    if [ -f "$G" ] && ! grep -qx 'export LC_ALL=C' "$G"; then
+        cp -f "$G" "$G.atasos-osprober-oncesi"
+        printf '\n# atasOS (os-prober 1.85-2): GRUB'"'"'un Turkce cevirisindeki sirali printf bicimi grub-mkconfig'"'"'i durdurur -> C.\nexport LC_ALL=C\n' >> "$G"
+        echo "GRUB: /etc/default/grub'a 'export LC_ALL=C' eklendi (yedek: $G.atasos-osprober-oncesi)"
+    fi
+    if [ -s "$C" ] && grep -q '10_linux' "$C" && command -v grub-mkconfig >/dev/null; then
+        cp -f "$C" "$C.atasos-osprober-oncesi"
+        if LC_ALL=C LANG=C grub-mkconfig -o "$C" >/dev/null 2>&1 && grep -q '10_linux' "$C"; then
+            echo "GRUB menusu yeniden uretildi. Diger sistemler: $(grep -oE "^menuentry '[^']*\((on|uzerinde) /dev/[^)]*\)'" "$C" | sed "s/^menuentry '//; s/'$//" | tr '\n' ';' | sed 's/;$//' | grep . || echo yok)"
+        else
+            cp -f "$C.atasos-osprober-oncesi" "$C"; echo "UYARI: grub-mkconfig basarisiz; eski menu geri kondu"
+        fi
+    else
+        echo "Bu sistemin kendi GRUB menusu yok (baska bir sistemin GRUB'u ile aciliyor); menuye dokunulmadi."
+    fi
+    true
+}

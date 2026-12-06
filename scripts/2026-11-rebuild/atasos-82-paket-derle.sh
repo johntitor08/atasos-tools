@@ -21,7 +21,7 @@ KN=/veri/atasos-iso/kanal
 LOG=$P/derleme-$(date +%Y%m%d-%H%M).log
 PAKETLER=("$@"); [ ${#PAKETLER[@]} -gt 0 ] || PAKETLER=(openssl curl sudo)
 # bagimlilik sirasi: her paket derlenir derlenmez gecici katmana kurulur, sonrakiler ona karsi derlenir (nss -> nspr+sqlite)
-SIRA=(openssl curl sudo expat zlib xz dbus libxml2 libxslt libpng libarchive libtasn1 gnutls glib wayland-protocols wayland libinput nspr sqlite nss libcups python git libjpeg-turbo freetype harfbuzz libx11 libxrender libxi libxtst libxpm libfontenc libxfont2 xorg-server xwayland ffmpeg pipewire polkit polkit-kde-agent upower kcoreaddons konsole dolphin openssh linux atasos-xdg-open xdg-desktop-portal xdg-desktop-portal-kde fastfetch atasos-masaustu atasos-guncelleme)
+SIRA=(openssl curl sudo expat zlib xz dbus libxml2 libxslt libpng libarchive libtasn1 gnutls glib wayland-protocols wayland libinput nspr sqlite nss libcups python git libjpeg-turbo freetype harfbuzz libx11 libxrender libxi libxtst libxpm libfontenc libxfont2 xorg-server xwayland ffmpeg pipewire polkit polkit-kde-agent upower kcoreaddons konsole dolphin openssh linux atasos-xdg-open xdg-desktop-portal xdg-desktop-portal-kde fastfetch atasos-masaustu os-prober atasos-guncelleme)
 S2=(); for s in "${SIRA[@]}"; do for p in "${PAKETLER[@]}"; do [ "$p" = "$s" ] && S2+=("$p"); done; done
 for p in "${PAKETLER[@]}"; do [[ " ${SIRA[*]} " == *" $p "* ]] || S2+=("$p"); done
 PAKETLER=("${S2[@]}")
@@ -474,9 +474,16 @@ print("ok" if not w.wl_display_connect(b"atasos-yok-0") else "beklenmedik-baglan
                  grep -q 'atasos-firefox-guncelle --en-yeni' $K/usr/bin/atasos-guncelleme-denetle && grep -q '/usr/bin/atasos-firefox-guncelle; rc' $K/usr/bin/atasos-guncelle \
                      && echo "  bildirim + Sistemi Guncelle Firefox'u da denetliyor" || { echo "  Firefox adimi eksik <<<"; H=1; }
                  c=$(cr /usr/bin/atasos-firefox-guncelle --en-yeni 2>&1); echo "  Firefox (kurulu en-yeni): ${c:-/opt/firefox yok ya da Mozillaya ulasilamadi (bilgi)}"
-                 for t in xz dbus nspr sqlite nss libcups python git libjpeg-turbo freetype linux pipewire polkit harfbuzz polkit-kde-agent openssh libx11 libxrender libxi libxtst libxpm libfontenc libxfont2 xorg-server xwayland ffmpeg kcoreaddons konsole dolphin upower; do grep -qx "$t" $K/usr/share/atasos-guncelleme/temel.list || { echo "  temel.list: $t YOK <<<"; H=1; }; done
+                 for t in xz dbus nspr sqlite nss libcups python git libjpeg-turbo freetype linux pipewire polkit harfbuzz polkit-kde-agent openssh libx11 libxrender libxi libxtst libxpm libfontenc libxfont2 xorg-server xwayland ffmpeg kcoreaddons konsole dolphin upower os-prober; do grep -qx "$t" $K/usr/share/atasos-guncelleme/temel.list || { echo "  temel.list: $t YOK <<<"; H=1; }; done
                  [ "$(grep -nx nspr $K/usr/share/atasos-guncelleme/temel.list | cut -d: -f1)" -lt "$(grep -nx nss $K/usr/share/atasos-guncelleme/temel.list | cut -d: -f1)" ] \
                      && echo "  temel.list: 6. parti var (nspr/sqlite nss'ten once)" || { echo "  temel.list: sira yanlis <<<"; H=1; } ;;
+        # 21. parti: os-prober (calistirilmaz: derleme katmaninda gercek diskleri tarardi)
+        os-prober) for f in /usr/bin/os-prober /usr/bin/linux-boot-prober /usr/lib/os-probes/mounted/05efi /usr/lib/os-probes/mounted/efi/20microsoft /usr/lib/os-probes/mounted/efi/10elilo /usr/lib/os-prober/newns; do
+                     [ -x $K$f ] && cr sh -n $f 2>/dev/null || [ $f = /usr/lib/os-prober/newns ] && [ -x $K$f ] || { echo "  os-prober: $f YOK/bozuk <<<"; H=1; }; done
+                 grep -qx 'export LC_ALL=C' $K/usr/bin/os-prober && grep -qx 'export LC_ALL=C' $K/usr/bin/linux-boot-prober && grep -q 'kokaygit=' $K/usr/bin/os-prober \
+                     && grep -q 'bootmgfw.efi' $K/usr/lib/os-probes/mounted/efi/20microsoft && echo "  os-prober: UEFI Windows denetimi + Turkce (LC_ALL=C) + /dev/root yamalari var" || { echo "  os-prober yamalari YOK <<<"; H=1; }
+                 tar -xOf "${DOSYA[os-prober]}" .INSTALL 2>/dev/null | grep -q 'export LC_ALL=C' && echo "  kanca: /etc/default/grub LC_ALL=C + menu yeniden uretimi var" || { echo "  os-prober kancasi YOK <<<"; H=1; }
+                 grep -q 'derleme katmani: GRUB atlandi' $P/tarifler/os-prober/kurulum.log && echo "  kanca: derleme katmaninda GRUB'a dokunmadi" || { echo "  os-prober kancasi GRUB'a dokunmus olabilir <<<"; H=1; } ;;
         fastfetch) v=$(cr fastfetch --version 2>&1 | head -1); echo "  fastfetch: $v"; grep -q "2\.71\.0" <<< "$v" || H=1
                  c=$(cr fastfetch --pipe --logo none -s os:kernel 2>&1 | head -2 | tr "\n" " "); echo "  fastfetch cikti: $c"; grep -q "Kernel" <<< "$c" || H=1 ;;
         xdg-desktop-portal-kde) for f in /usr/share/xdg-desktop-portal/portals/kde.portal /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.kde.service; do
