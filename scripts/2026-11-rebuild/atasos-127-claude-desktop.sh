@@ -41,6 +41,18 @@ while read -r f; do
     install -D -m 644 "$f" "$M$f" && n=$((n+1))
 done < <(dpkg -L claude-desktop)
 echo "  kisayol + simge: $n dosya"
+# 2b) %200 olcek: menu girdisi 'env GDK_SCALE=1' ile baslasin (atasos-hidpi.sh GDK_SCALE=2 + Xft.dpi 192 verir, Electron
+#     ikisini carpip 4x acilir; ayrinti claude-desktop tarifinde). Betik her calistiginda paketin dosyasi yeniden kopyalandigi
+#     icin her seferinde uygulanir; sag tik eylemleri (claude://...) korunur, yalniz komutun onune ek gelir.
+for d in $M/usr/share/applications/com.anthropic.Claude*.desktop; do
+    [ -f "$d" ] || continue
+    sed -i '/^Exec=[^ ]*claude-desktop/ s|^Exec=|Exec=env GDK_SCALE=1 |' "$d"
+    if grep '^Exec=' "$d" | grep 'claude-desktop' | grep -qv '^Exec=env GDK_SCALE=1 '; then
+        echo "  UYARI: ${d#$M} Exec satirlarina GDK_SCALE=1 eklenemedi (Claude %200'de 4x acilabilir)"
+    else
+        echo "  olcek: ${d#$M} -> env GDK_SCALE=1 ($(grep -c '^Exec=' "$d") Exec satiri)"
+    fi
+done
 # 3) MIME turleri
 [ -f $S/resources/linux-mime/com.anthropic.Claude.xml ] && install -D -m 644 $S/resources/linux-mime/com.anthropic.Claude.xml $M/usr/share/mime/packages/com.anthropic.Claude.xml
 printf 'claude-desktop %s (Kubuntu paketinden, atasos-127, %s)\n' "$SUR" "$(date +%F)" > $M$S/ATASOS-KAYNAK

@@ -28,6 +28,7 @@
     sudo cp -a usr/. /usr/
     sudo chown root:root /usr/lib/claude-desktop/chrome-sandbox && sudo chmod 4755 /usr/lib/claude-desktop/chrome-sandbox
     # X11 oturumunda: claude-desktop --ozone-platform=x11
+    # %200 ölçekte: env GDK_SCALE=1 claude-desktop ...  (yoksa 4x açılır; aşağıda "HiDPI, Electron uygulamaları")
 
 ## Kernel atas7 (taslak, henüz derlenmedi)
 `configs/kernel/atas7.config`, atas6 üzerine eklenecek seçenekler: MEMCG, PSI, SCHED_AUTOGROUP,
@@ -77,14 +78,24 @@ dönüştürülecek ilk adaylar bunlar.
   kesin ayarlar (kullanıcı başlatıcıları):
   - Firefox: `~/.local/share/applications/firefox.desktop` → `Exec=env GDK_DPI_SCALE=0.5 /opt/firefox/firefox %u`
     (varsayılan tarayıcı girdisi `userapp-Firefox-*.desktop` için de aynısı)
-  - Claude Desktop: menü ve `~/.config/autostart/claude-desktop.desktop` Exec'ine `--force-device-scale-factor=2`
   - Steam: `flatpak override --user --env=STEAM_FORCE_DESKTOPUI_SCALING=2 com.valvesoftware.Steam`
-  - Discord (Flatpak): `~/.var/app/com.discordapp.Discord/config/discord-flags.conf` → `--force-device-scale-factor=2`
-    (Flatpak başlatıcısı bu dosyadaki her satırı Discord'a bayrak olarak verir)
-  - Claude kendini bayraksız yeniden başlatabiliyor (systemd --user altından) → bayrak kaybolur, 4x olur.
-    Kalıcı çözüm oturum ortamında `GDK_DPI_SCALE=0.5`: `~/.config/plasma-workspace/env/atasos-gdk-dpi.sh`
-    (adı `atasos-olcek.sh` olmamalı, hidpi betiğini kapatır); o anki oturum için
-    `systemctl --user set-environment GDK_DPI_SCALE=0.5`.
+- HiDPI, Electron uygulamaları (Claude Desktop, Discord, VS Code ...) — 2026-12-06'da 3000x2000 eDP'de denendi:
+  - Neden 4x: v37'den beri `atasos-hidpi.sh` %200'de hem `GDK_SCALE=2` hem `Xft.dpi: 192` veriyor.
+    Chromium/Electron ikisini çarpıyor (2 × 2) ve `GDK_DPI_SCALE=0.5`'i yok sayıyor; oturumda
+    `GDK_DPI_SCALE=0.5` varken de 4x açıldı. Yani eski "oturum ortamına GDK_DPI_SCALE=0.5" çözümü Electron'u DÜZELTMİYOR.
+  - Çözüm: uygulamayı `env GDK_SCALE=1` ile başlat. Ölçek yalnız `Xft.dpi`'dan gelir (2x), %100'de etkisi yok.
+    Sabit `--force-device-scale-factor=2`'den iyi: ekran ölçeği değişince uygulama da izler.
+    `GDK_SCALE`'i sistem genelinde 1 yapma, GTK uygulamaları küçülür; yalnız Electron başlatıcılarına koy.
+  - Claude Desktop: `claude-desktop` tarifi (release 2) ve `atasos-127` .desktop Exec satırlarını
+    `Exec=env GDK_SCALE=1 claude-desktop ...` yapar (sağ tık eylemleri dahil). Elle kurulumda aynısı:
+    `sudo sed -i '/^Exec=[^ ]*claude-desktop/ s|^Exec=|Exec=env GDK_SCALE=1 |' /usr/share/applications/com.anthropic.Claude.desktop`
+    Sonra Claude'u tepsiden tamamen kapatıp aç: açık örnek yeni başlatmayı kendine devreder ve ayar uygulanmaz.
+    Not: `systemctl --user show-environment` de `GDK_SCALE=2` içeriyor. Claude .desktop dışından (systemd --user
+    ortamıyla) başlarsa yine 4x olabilir; kendi kendini yeniden başlatması ortamı devralmalı ama bu denenmedi.
+  - Discord (tar.gz, `/opt/Discord`): `/usr/bin/discord` sarmalayıcısı →
+    `exec env GDK_SCALE=1 /opt/Discord/discord "$@"` (`discord.desktop` zaten `/usr/bin/discord`'u çağırır).
+  - Hızlı test: `GDK_SCALE=1 /opt/Discord/discord` doğru boyutsa sorun budur. Test ederken çıktıyı `| head`'e
+    bağlama: `head` kapanınca uygulama SIGPIPE ile ölür ve "açılmıyor" gibi görünür.
 - PrtSc → Flameshot: kglobalaccel'i durdur, yaz, başlat (çalışırken yazılan değişikliği ezer):
       systemctl --user stop plasma-kglobalaccel
       kwriteconfig6 --file kglobalshortcutsrc --group services \

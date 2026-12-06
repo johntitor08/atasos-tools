@@ -88,7 +88,9 @@ for p in "${PAKETLER[@]}"; do
         claude-desktop)
                 grep -qE '^-rws..x..x root/root .* (\./)?usr/lib/claude-desktop/chrome-sandbox$' <<< "$L" \
                     && echo "  claude-desktop: chrome-sandbox setuid root" || { echo "  claude-desktop: chrome-sandbox setuid root DEGIL <<<"; H=1; }
-                grep -h '^Exec=' "$X"/usr/share/applications/*.desktop 2>/dev/null | sed 's/^/  claude-desktop: /' ;;
+                grep -h '^Exec=' "$X"/usr/share/applications/*.desktop 2>/dev/null | sed 's/^/  claude-desktop: /'
+                grep -h '^Exec=' "$X"/usr/share/applications/*.desktop 2>/dev/null | grep 'claude-desktop' | grep -qv '^Exec=env GDK_SCALE=1 ' \
+                    && { echo "  claude-desktop: Exec GDK_SCALE=1 ile baslamiyor (%200'de 4x) <<<"; H=1; } ;;
     esac
     rm -rf "$X"
 done
