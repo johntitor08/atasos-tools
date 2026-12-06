@@ -107,3 +107,6 @@ c465a1c7fc05d00ac2bc7321c19b9b7e479410d8392bd7eb3e714275729629fd  upower-v1.91.5
 4460c20cfcf68b994a5ee206ed15fc19ad312f16c96075186e83b0e3f4aa48a5  wayland-protocols-1.50.tar.xz  # v40 (temel 1. parti); imza Daniel Stone A66D805F7C9329B4C5D82767CCC4F07FAC641EFF (Arch validpgpkeys); sha256 Arch ile ayni
 a97f75987ee3dfcb2c44aea92cad7c03d8e930ea91af1493e8302c019711ae86  libinput-1.32.0.tar.xz  # v40 (temel 1. parti); git archive: imzali etiket 1.32.0 (nesne c7e6fe66f509), Peter Hutterer 3C2C43D9447D5938EF4551EBE23B7E70B467F0BF (Arch validpgpkeys ayni)
 f06094db841a214f975e79d66e2a79ea8c2b39b0f762e9d384b2feffd4ae7447  os-prober_1.85.tar.xz  # Debian os-prober 1.85 (atasos-46 ile 2026-11 dogrulandi; 21. parti: kanala ilk kez, UEFI + Turkce yamali)
+cc9062e27607cca8a3d194342af68107d12e2805abad0b6469ba78cf634f855a  atspkg-0.3.1  # atasos-tools scripts/2026-11-rebuild/atspkg-0.3.1 (0.3.0 + Electron .desktop'larina env GDK_SCALE=1; 2026-12-06)
+715ab5426b567f8742a25799bcdf4e6ac3ada455c2c48597d70e7bacc2094bb6  depo-anahtari.gpg  # gpg --dearmor < atasos-depo-anahtari.asc; ISO'daki /usr/share/atspkg/depo-anahtari.gpg ile BIREBIR
+915db5c01e82fac8fa2259da14b6d0a3a400c06f1327c494dcc8ef5bf07ea0f6  atspkg-README.md  # atasos-tools scripts/2026-11-rebuild/paketler/atspkg/README.md (ISO'daki + 0.3.1 Electron bolumu)

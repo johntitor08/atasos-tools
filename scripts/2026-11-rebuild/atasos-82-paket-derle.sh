@@ -2,7 +2,7 @@
 # atasos-82: guncelleme kanali paketlerini (atspkg .atspkg.tar.zst) atasOS'un KENDI ortaminda derler ve dener.
 #   - p5 SALT-OKUNUR baglanir; uzerine gecici bir overlay (/veri/atasos-paket/kok) kurulur. p5'e HICBIR SEY yazilmaz.
 #   - kaynak arsivleri /veri/atasos-paket/kaynak/DOGRULANMIS.txt'teki sha256 ile denetlenir (imzalari Claude dogruladi)
-#   - her tarif chroot icinde 'atspkg derle' ile paketlenir (atspkg 0.3.0)
+#   - her tarif chroot icinde 'atspkg derle' ile paketlenir (atspkg 0.3.1: Electron .desktop'larina env GDK_SCALE=1)
 #   - paket denetimi: yasak yollar (/etc/sudoers, /etc/ssl/openssl.cnf ...), setuid, derleme yolu sizintisi (RPATH)
 #   - DUMAN TESTI: paketler ayni GECICI katmana 'atspkg kur' ile kurulur, sonra openssl/curl/sudo calistirilir,
 #     curl ile archive.org'a TLS baglantisi denenir. Katman bir sonraki calismada silinir.
@@ -29,8 +29,8 @@ for p in "${PAKETLER[@]}"; do
     case $p in nss) for d in nspr sqlite; do [[ " ${PAKETLER[*]} " == *" $d "* ]] || { echo "HATA: nss icin $d de ayni calismada derlenmeli (sira: nspr sqlite nss)"; exit 1; }; done ;; esac
 done
 grep -q '^/dev/nvme0n1p5 ' /proc/mounts && { echo "  p5 baska bir yerde bagli; once ayir. Hicbir sey yapilmadi."; exit 1; }
-[ "$(sha256sum $KN/atspkg-0.3.0 2>/dev/null | cut -d' ' -f1)" = 9fd185ccca487009508847ce0b3ac15efeabb11dc4c012e62b93db585b634049 ] \
-    || { echo "HATA: $KN/atspkg-0.3.0 yok/bozuk"; exit 1; }
+[ "$(sha256sum $KN/atspkg-0.3.1 2>/dev/null | cut -d' ' -f1)" = cc9062e27607cca8a3d194342af68107d12e2805abad0b6469ba78cf634f855a ] \
+    || { echo "HATA: $KN/atspkg-0.3.1 yok/bozuk (atasos-tools: scripts/2026-11-rebuild/atspkg-0.3.1)"; exit 1; }
 [ -s $KN/depo-anahtari.gpg ] || { echo "HATA: $KN/depo-anahtari.gpg yok"; exit 1; }
 
 # kaynak denetimi (agir isten once)
@@ -65,7 +65,7 @@ echo "########## 1/4  GECICI KATMAN ##########"
 SYSRQ_ONCE=$(cat /proc/sys/kernel/sysrq)   # Kubuntu'nun degeri: kurulum kancalari (chroot, ortak cekirdek) degistirmemeli
 rm -rf "$U" "$W"; mkdir -p "$U" "$W"
 mount -t overlay overlay -o lowerdir=$A,upperdir=$U,workdir=$W $K || { echo "HATA: overlay"; exit 1; }
-install -m 755 $KN/atspkg-0.3.0 $K/usr/bin/atspkg
+install -m 755 $KN/atspkg-0.3.1 $K/usr/bin/atspkg
 install -d $K/usr/share/atspkg; install -m 644 $KN/depo-anahtari.gpg $K/usr/share/atspkg/depo-anahtari.gpg
 rm -f $K/etc/resolv.conf; cat /etc/resolv.conf > $K/etc/resolv.conf
 mkdir -p $K/mnt/tarifler
@@ -466,6 +466,9 @@ print("ok" if not w.wl_display_connect(b"atasos-yok-0") else "beklenmedik-baglan
         glib)    v=$(cr gsettings --version 2>&1); echo "  glib (gsettings): $v"; [ "$v" = 2.82.5 ] || H=1
                  c=$(cr sh -c 'gio info / 2>&1 | grep -c "standard::type"'); echo "  gio info /: $c alan"; [ "${c:-0}" -ge 1 ] || H=1
                  cr glib-compile-schemas --strict --dry-run /usr/share/glib-2.0/schemas >/dev/null 2>&1 && echo "  glib-compile-schemas: semalar gecerli" || { echo "  glib-compile-schemas HATA <<<"; H=1; } ;;
+        atspkg)  v=$(cr atspkg surum 2>&1); echo "  atspkg: $v"; [ "$v" = "atspkg 0.3.1" ] || H=1
+                 cmp -s $K/usr/share/atspkg/depo-anahtari.gpg $KN/depo-anahtari.gpg && echo "  atspkg: depo anahtari degismedi" || { echo "  atspkg: depo anahtari FARKLI <<<"; H=1; }
+                 grep -q '^electron_olcek_duzelt()' $K/usr/bin/atspkg && echo "  atspkg: Electron olcek duzeltmesi var" || { echo "  atspkg: Electron olcek duzeltmesi YOK <<<"; H=1; } ;;
         atasos-guncelleme) cr bash -n /usr/bin/atasos-guncelle && cr bash -n /usr/bin/atasos-guncelleme-denetle && [ -s $K/etc/xdg/autostart/atasos-guncelleme-denetle.desktop ] \
                      && echo "  guncelleyici + gunluk denetleyici: sozdizimi tamam, autostart var" || { echo "  guncelleyici/denetleyici sorunlu <<<"; H=1; }
                  # 1.12: Firefox guncelleyici pakette (betik + menu + polkit eylemi)
