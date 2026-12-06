@@ -1,0 +1,9 @@
+# Discord: menu girdisi ve discord:// baglanti isleyicisi kayitli olsun.
+kurulum_sonrasi() {
+    command -v update-desktop-database >/dev/null && update-desktop-database -q /usr/share/applications 2>/dev/null
+    true
+}
+kaldirma_sonrasi() {
+    command -v update-desktop-database >/dev/null && update-desktop-database -q /usr/share/applications 2>/dev/null
+    true
+}
