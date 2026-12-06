@@ -5,7 +5,7 @@ bilinmesi gerekenler.
 
 **İndir:** <https://archive.org/details/atasos-live>
 (doğrudan bağlantı: [atasos-live-v42.iso](https://archive.org/download/atasos-live/atasos-live-v42.iso),
-2,9 GB; önceki sürümler v41, v40, v39 ve v38 de aynı sayfada)
+2,9 GB)
 
 ```
 sha256  ce4142178ec0fb1692a46ed01691777c1ad23951cca16f988865327f86f32dba  atasos-live-v42.iso
@@ -580,4 +580,4 @@ son bir onay ister.
 | v29 | 2026-11-07 | Disk silinmesinin ardından yeniden kurulan sistemden ilk ISO. |
 | v13–v20 | 2026-07 – 2026-09 | İlk canlı ISO'lar ve Calamares kurulumu. |
 
-İndirilebilen sürümler: v42 (en son), v41, v40, v39 ve v38.
+İndirilebilen sürüm: v42. Önceki ISO'lar archive.org'dan kaldırıldı.
