@@ -92,8 +92,11 @@ dönüştürülecek ilk adaylar bunlar.
     Sonra Claude'u tepsiden tamamen kapatıp aç: açık örnek yeni başlatmayı kendine devreder ve ayar uygulanmaz.
     Not: `systemctl --user show-environment` de `GDK_SCALE=2` içeriyor. Claude .desktop dışından (systemd --user
     ortamıyla) başlarsa yine 4x olabilir; kendi kendini yeniden başlatması ortamı devralmalı ama bu denenmedi.
-  - Discord (tar.gz, `/opt/Discord`): `/usr/bin/discord` sarmalayıcısı →
-    `exec env GDK_SCALE=1 /opt/Discord/discord "$@"` (`discord.desktop` zaten `/usr/bin/discord`'u çağırır).
+  - Discord (tar.gz, `/opt/Discord`): `discord` tarifi (`scripts/2026-11-rebuild/paketler/tarifler/discord/`)
+    `/usr/bin/discord` sarmalayıcısını `exec env GDK_SCALE=1 /opt/Discord/discord "$@"` olarak kurar
+    (`discord.desktop` zaten `/usr/bin/discord`'u çağırır). Derleme root istemez, arşivi kendisi indirir:
+    `atspkg derle <tarif-dizini>` → `sudo atspkg kur discord-1.0.172-1.atspkg.tar.zst`.
+    Yeni Discord sürümünde tarifteki `version`, `source` ve `SHA256` birlikte güncellenir.
   - Hızlı test: `GDK_SCALE=1 /opt/Discord/discord` doğru boyutsa sorun budur. Test ederken çıktıyı `| head`'e
     bağlama: `head` kapanınca uygulama SIGPIPE ile ölür ve "açılmıyor" gibi görünür.
 - PrtSc → Flameshot: kglobalaccel'i durdur, yaz, başlat (çalışırken yazılan değişikliği ezer):

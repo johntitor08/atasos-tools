@@ -1,0 +1,43 @@
+# atasOS tarifi: Discord (resmi Linux tar.gz'i, /opt/Discord).
+# Kaynak: https://discord.com/api/download?platform=linux&format=tar.gz -> asagidaki surumlu adres (2026-12-06'da izlendi).
+# Arsivdeki 'discord' kucuk bir baslatici; asil uygulamayi ilk acilista her kullanicinin ~/.config/discord/app-*/
+# dizinine kendisi indirir ve orada kendini gunceller (root gerekmez). Bu paket yalniz baslaticiyi kurar.
+#   - /usr/bin/discord sarmalayicisi 'env GDK_SCALE=1' ile baslatir: atasos-hidpi.sh %200'de GDK_SCALE=2 + Xft.dpi 192
+#     verir, Electron ikisini carpip 4x acilir (ayrinti: claude-desktop tarifi, recipes/README "HiDPI, Electron").
+#   - .desktop /opt/Discord'dan kopyalanir (Exec=/usr/bin/discord --url -- %u, discord:// baglantilari).
+#   - postinst.sh KURULMAZ: apparmor yeniden yukler, calisan Discord'u pkill -9 eder ve /home/* altindaki herkesin
+#     onbellegini siler; atasOS'ta gereksiz.
+#   - arsivin adi her surumde 'Discord.tar.gz'; atspkg onu tarif dizinine bu adla indirir. Surum degisince eski indirme
+#     yeniden kullanilmasin diye build() sha256'yi denetler: yeni surumde 'version' ile 'SHA256' birlikte guncellenir.
+# UYARI: Discord Inc.'in kapali kaynak ikilisi. Kendi makinelerinde kullan; ISO/depoya koymadan once dagitim izni olup
+#        olmadigini kontrol et (claude-desktop gibi yalniz tarif olarak tutulur).
+name=discord
+version=1.0.172
+release=1
+description="Discord (resmi Linux tar.gz, /opt/Discord; uygulama kullanici dizininde kendini gunceller)"
+depends=(nspr nss libcups atasos-xdg-open)
+source=(https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.172/Discord.tar.gz)
+SHA256=e789b06e66d46fff60157a780f696cf3335fb08729fba78c3357506cd36889c8
+
+build() {
+    # tarifdir, atspkg'nin cmd_derle'sindeki yerel degisken (bash'te cagrilan fonksiyon gorur); yoksa denetim atlanmaz, durur
+    [ -n "${tarifdir:-}" ] && [ -f "$tarifdir/Discord.tar.gz" ] || { echo "Discord.tar.gz bulunamadi (tarifdir=${tarifdir:-})"; exit 1; }
+    echo "$SHA256  $tarifdir/Discord.tar.gz" | sha256sum -c --quiet - \
+        || { echo "Discord.tar.gz sha256 farkli: eski surum indirmesi mi? Tarif dizinindeki dosyayi silip yeniden derle."; exit 1; }
+    for f in discord updater_bootstrap launcher.conf discord.desktop discord.png; do
+        [ -f "$srcdir/Discord/$f" ] || { echo "arsivde $f yok: Discord'un dagitim bicimi degismis"; exit 1; }
+    done
+    install -d "$pkgdir/opt/Discord"
+    for f in discord updater_bootstrap; do install -m755 "$srcdir/Discord/$f" "$pkgdir/opt/Discord/$f"; done
+    for f in launcher.conf discord.desktop discord.png; do install -m644 "$srcdir/Discord/$f" "$pkgdir/opt/Discord/$f"; done
+    install -Dm644 "$srcdir/Discord/discord.desktop" "$pkgdir/usr/share/applications/discord.desktop"
+    install -Dm644 "$srcdir/Discord/discord.png" "$pkgdir/usr/share/pixmaps/discord.png"
+    install -d "$pkgdir/usr/bin"
+    printf '#!/bin/sh\n# atasOS: %%200 olcekte Electron 4x acilmasin (discord tarifine bak)\nexec env GDK_SCALE=1 /opt/Discord/discord "$@"\n' \
+        > "$pkgdir/usr/bin/discord"
+    chmod 755 "$pkgdir/usr/bin/discord"
+    grep -qx 'Exec=/usr/bin/discord --url -- %u' "$pkgdir/usr/share/applications/discord.desktop" \
+        || { echo ".desktop Exec satiri beklenen degil:"; grep -n '^Exec=' "$pkgdir/usr/share/applications/discord.desktop"; exit 1; }
+    sh -n "$pkgdir/usr/bin/discord" && grep -q '^exec env GDK_SCALE=1 /opt/Discord/discord "\$@"$' "$pkgdir/usr/bin/discord" \
+        || { echo "/usr/bin/discord sarmalayicisi bozuk"; exit 1; }
+}
