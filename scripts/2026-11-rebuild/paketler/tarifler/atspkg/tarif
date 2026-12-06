@@ -1,0 +1,26 @@
+# atasOS tarifi: atspkg (paket yoneticisinin kendisi), kanaldan 'atspkg yukselt' ile guncellenebilsin diye.
+# ISO 0.3.0-1'i 'kaydet' ile kaydediyor (atasos-79): usr/bin/atspkg + depo acik anahtari + README. Bu paket ayni uc dosyayi
+# kurar; anahtar DEGISMEZ (sha256 asagida sabit; farkliysa derleme durur - yanlis anahtar = guncelleme kanali kapanir).
+# 0.3.1: 'derle' Electron/Chromium paketlerinin .desktop Exec'lerine 'env GDK_SCALE=1' ekler (%200'de 4x acilmasin).
+# Kaynaklar (atasos-tools): scripts/2026-11-rebuild/atspkg-0.3.1, scripts/2026-11-rebuild/paketler/atspkg/README.md
+#   (kaynak adi atspkg-README.md), depo-anahtari.gpg = gpg --dearmor < scripts/2026-11-rebuild/atasos-depo-anahtari.asc
+# Kendi kendini yukseltme: tar eski /usr/bin/atspkg'yi silip yenisini yazar (yeni inode); calisan bash eski dosyayi
+#   okumaya devam eder. ATSPKG_ROOT ile sahte kokte, o kokteki atspkg calisirken denendi.
+name=atspkg
+version=0.3.1
+release=1
+description="atasOS paket yoneticisi"
+depends=()
+source=(atspkg-0.3.1 depo-anahtari.gpg atspkg-README.md)
+ANAHTAR_SHA256=715ab5426b567f8742a25799bcdf4e6ac3ada455c2c48597d70e7bacc2094bb6
+
+build() {
+    echo "$ANAHTAR_SHA256  $srcdir/depo-anahtari.gpg" | sha256sum -c --quiet - \
+        || { echo "depo-anahtari.gpg ISO'daki anahtar DEGIL; derleme durdu"; exit 1; }
+    bash -n "$srcdir/atspkg-0.3.1" && grep -qx 'ATSPKG_VERSION="0.3.1"' "$srcdir/atspkg-0.3.1" \
+        && grep -q '^electron_olcek_duzelt()' "$srcdir/atspkg-0.3.1" \
+        || { echo "atspkg-0.3.1 beklenen dosya degil"; exit 1; }
+    install -Dm755 "$srcdir/atspkg-0.3.1"      "$pkgdir/usr/bin/atspkg"
+    install -Dm644 "$srcdir/depo-anahtari.gpg" "$pkgdir/usr/share/atspkg/depo-anahtari.gpg"
+    install -Dm644 "$srcdir/atspkg-README.md"  "$pkgdir/usr/share/doc/atspkg/README.md"
+}
